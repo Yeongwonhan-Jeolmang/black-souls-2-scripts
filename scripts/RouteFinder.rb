@@ -3,13 +3,17 @@
 #==============================================================================
 #
 #  WHAT IT DOES
-#    Pick a zone, bonfire or boss, and a green arrow leads you there exit
-#    by exit until you arrive. When the next exit is off the screen, the
+#    Pick a zone, bonfire, boss or tale, and a green arrow leads you there
+#    exit by exit until you arrive. When the next exit is off the screen, the
 #    arrow sits at the edge and points towards it. A line at the bottom
 #    left says where you're going and how many areas are left.
 #
 #    Press R on the map to open it. Press Enter on a place to be guided
 #    there, and Enter on it again to stop.
+#
+#    The Tales page lists what the Fairy Tale Archive is missing, the
+#    nearest one first, and what you get for it. Once you have a tale, the
+#    arrow leads you to its shelf.
 #
 #  GOOD TO KNOW
 #    - It checks your save: exits that are still closed are avoided if
@@ -26,7 +30,7 @@
 #      pickup you're missing.
 #
 #  SPOILERS
-#    It lists every zone, and bosses have a page of their own.
+#    It lists every zone, and bosses and tales have pages of their own.
 #
 #  CONTROLS
 #    Left/Right page    Up/Down choose    Enter guide me / stop    Esc close
@@ -1924,6 +1928,86 @@ module RouteFinder
   #--------------------------------------------------------------------------
   def self.leads_to_item?; true; end
 
+  #--------------------------------------------------------------------------
+  # * The 31 tales of the Fairy Tale Archive: [:tale, number]
+  #--------------------------------------------------------------------------
+  # item, its shelf there, where to go, switches after which it can't be had
+  # any more, what to do there
+  Tale = Struct.new(:item, :shelf, :goal, :gone, :how)
+  ARCHIVE    = 181
+  ARCHIVE_AT = [16, 13]
+  CALL       = " Call %s by the door first."
+  TALES = [
+    Tale.new(194, 13, "Farthest Beast Rascal", [491], "Beat it."),
+    Tale.new(186, 14, [:zone, "Chaos Dungeon"], [], "Three scraps, dropped by the flea, grasshopper and skipjack."),
+    Tale.new(197, 15, "Beast of Distraction", [59], "Beat it." + CALL % "the Ugly Duckling"),
+    Tale.new(199, 16, "The Seven Little Goats", [98], "Beat them."),
+    Tale.new(195, 17, [:spot, 104, 14, 23], [], "Beat the Grape Guardbeast, in Griffy's story."),
+    Tale.new(209, 18, "Old Knight William", [201], "Beat him." + CALL % "the Knight in Armor"),
+    Tale.new(202, 19, "Pregnant Cake", [76], "Beat it." + CALL % "Hansel and Gretel"),
+    Tale.new(212, 20, "Monkey-Killing Crab", [493], "Chase off the Sly Monkey, then beat it."),
+    Tale.new(210, 21, "Knights of the Cards", [243], "Beat them." + CALL % "the Donkey King"),
+    Tale.new(219, 22, [:spot, 108, 44, 33], [], "Help Vernai in the boss fights, or beat the knight."),
+    Tale.new(203, 23, "Bellcaller Bellman", [78], "Beat him." + CALL % "Sinbad"),
+    Tale.new(221, 24, "Bluebeard", [490], "Beat him."),
+    Tale.new(224, 25, "Queen of Torture Tools", [], "Beat her with Red Hood, at 0 SEN."),
+    Tale.new(204, 26, "Beastclad Butcher", [83], "Beat him." + CALL % "the Bremen band"),
+    Tale.new(205, 27, "Great Grey Eagle Edith", [85], "Beat her." + CALL % "Iron Hans"),
+    Tale.new(201, 28, [:spot, 182, 25, 10], [], "In a chest."),
+    Tale.new(207, 29, "Dean", [91], "Beat him." + CALL % "Catherine"),
+    Tale.new(208, 30, "Beast of the Bright Star", [100], "Beat it." + CALL % "the Little Prince"),
+    Tale.new(211, 31, "Mad Bird Jubjub", [459], "Beat her." + CALL % "Peter Pan"),
+    Tale.new(214, 32, [:spot, 2, 58, 46], [], "Lies there while your SEN is 0."),
+    Tale.new(215, 33, [:spot, 146, 11, 7], [], "Give Humpty Dumpty souls until level 99."),
+    Tale.new(206, 34, "Beast of Conceit", [89], "Beat it." + CALL % "Patrasche"),
+    Tale.new(216, 35, "Greedy Dog", [495], "Beat it."),
+    Tale.new(217, 36, "The nameless one", [496], "Beat it."),
+    Tale.new(225, 37, "Winnie-the-Pooh", [498], "Beat it."),
+    Tale.new(218, 38, "Tanuki", [497], "Beat it."),
+    Tale.new(222, 39, "Emperor and Empress", [438], "Beat them." + CALL % "Daddy-Long-Legs"),
+    Tale.new(220, 40, "Frumious Bandersnatch", [453], "Beat it." + CALL % "Robin Hood"),
+    Tale.new(213, 41, [:spot, 21, 9, 26], [], "Talk to the vision there."),
+    Tale.new(223, 42, "Boy Who Cried Wolf", [494], "Beat him."),
+    Tale.new(226, 43, "The Deep Sea Knight", [553], "Beat him." + CALL % "Pinocchio"),
+  ]
+
+  # :shelved, :carried, :missed or :open
+  def self.tale_state(n)
+    t, sw = TALES[n], $game_switches
+    return :shelved if $game_self_switches[[ARCHIVE, t.shelf, "A"]]
+    return :carried if $game_party.has_item?($data_items[t.item])
+    return :missed  if t.item == 224 && sw[471] && !sw[473]                                       # beaten without the talk
+    return :missed  if t.item == 215 && sw[231] && !sw[233]                                       # Humpty Dumpty is dead
+    return :missed  if t.item == 195 && (sw[411] || sw[412]) && $game_variables[88] < 3   # so is Griffy, or locked up
+    t.gone.any? { |id| sw[id] } ? :missed : :open
+  end
+
+  def self.tale_name(n)
+    $data_items[TALES[n].item].name.sub(/\A(Fairy|Folk) Tale \[(.+)\]/) { $2 }.sub("Fairy Tale Scrap One", "Fairy Tale Scraps")
+  end
+
+  # Where to go for a tale: to get it, or with it to its shelf. Any other
+  # target stays what it is.
+  def self.goal(t)
+    return t unless t[0] == :tale
+    tale = TALES[t[1]]
+    return [:spot, ARCHIVE] + ARCHIVE_AT unless tale_state(t[1]) == :open
+    tale.goal.is_a?(String) ? [:b, BOSSES.index { |b| b[0] == tale.goal }] : tale.goal
+  end
+
+  # All of them: the ones to get first, the nearest at the top.
+  def self.tales
+    far = { :here => 0, :open => 1, :closed => 2, :none => 3 }
+    rank = { :open => 0, :carried => 1, :missed => 2, :shelved => 3 }
+    (0...TALES.size).sort_by do |n|
+      state = tale_state(n)
+      kind, path = state == :open ? route([:tale, n]) : [:none]
+      [rank[state], far[kind], path ? path.size : 0, n]
+    end.map { |n| [:tale, n] }
+  end
+
+  def self.returned; (0...TALES.size).count { |n| tale_state(n) == :shelved }; end
+
   def self.item_taken?(t)
     !defined?(ChestFinder) || ChestFinder.state(t[1], t[2]) != :left
   end
@@ -1935,19 +2019,22 @@ module RouteFinder
     when :f    then "#{BONFIRES[t[1]][0]} bonfire"
     when :b    then BOSSES[t[1]][0]
     when :souls then "#{$game_variables[19].to_s.reverse.scan(/\d{1,3}/).join(",").reverse} lost souls"
+    when :tale then tale_state(t[1]) == :carried ? "Return #{tale_name(t[1])}" : tale_name(t[1])
     when :item then "#{defined?(ChestFinder) && ChestFinder.chest?(t[1], t[2]) ? 'Chest' : 'Item'} in #{zone(t[1])}"
     end
   end
 
   def self.target_maps(t)
-    return [t[1]] if t[0] == :souls || t[0] == :item
+    t = goal(t)
+    return [t[1]] if [:souls, :item, :spot].include?(t[0])
     return t[1].keys if t[0] == :items
     t[0] == :zone ? ZONES.find { |n, _| n == t[1] }[1] : [(t[0] == :f ? BONFIRES : BOSSES)[t[1]][1]]
   end
 
   # [x, y] of a bonfire or boss.
   def self.target_point(t)
-    return t[2, 2] if t[0] == :souls
+    t = goal(t)
+    return t[2, 2] if t[0] == :souls || t[0] == :spot
     return t[3, 2] if t[0] == :item
     t[0] == :zone ? nil : (t[0] == :f ? BONFIRES : BOSSES)[t[1]][2, 2]
   end
@@ -1955,6 +2042,7 @@ module RouteFinder
   # Steps from an arrival spot to the target, or nil if it isn't there.
   def self.goal_cost(t, spot, strict)
     return target_maps(t).include?(spot[0]) ? 0 : nil if t[0] == :zone
+    return spot[0] == t[1] ? (spot[1] - t[2]).abs + (spot[2] - t[3]).abs : nil if t[0] == :spot
     if t[0] == :souls
       return nil unless spot[0] == t[1] && same_part?(spot)
       return (spot[1] - t[2]).abs + (spot[2] - t[3]).abs
@@ -2131,6 +2219,7 @@ module RouteFinder
 
   # Is the target on this map, and can you walk to it from here?
   def self.here?(t)
+    t = goal(t)
     return false unless target_maps(t).include?($game_map.map_id)
     return true if t[0] == :zone || !SPLIT.include?($game_map.map_id)
     return origin.nil? || origin[0] != t[1] || same_part?(origin) if t[0] == :souls
@@ -2141,6 +2230,7 @@ module RouteFinder
 
   # [:here], [:open, exits], [:closed, exits, what's missing] or [:none]
   def self.route(t)
+    t = goal(t)
     return [:here] if here?(t)
     from = from_here
     path = search(from, t, true)
@@ -2171,6 +2261,7 @@ module RouteFinder
   # The lit bonfire closest to the target: [name, exits], or nil.
   # One search that starts at all of them together.
   def self.from_bonfire(t)
+    t = goal(t)
     lit  = BONFIRES.select { |b| $game_switches[b[4]] }
     here = lit.find { |b| goal_cost(t, b[1, 3], true) }
     return [here[0], []] if here
@@ -2188,6 +2279,7 @@ module RouteFinder
 
   # Where you'd come onto the target's map that way.
   def self.bonfire_spot(t)
+    t = goal(t)
     name, path = from_bonfire(t)
     return nil unless name
     path.empty? ? BONFIRES.find { |b| b[0] == name && $game_switches[b[4]] && goal_cost(t, b[1, 3], true) }[1, 3] : leads_to(path.last)
@@ -2216,6 +2308,7 @@ module RouteFinder
     when :f            then !BONFIRES[t[1]].nil?
     when :b            then !BOSSES[t[1]].nil?
     when :souls, :item then true
+    when :tale         then t[1].is_a?(Integer) && !TALES[t[1]].nil?
     else false
     end
   end
@@ -2271,6 +2364,7 @@ class RouteGuide
     busy = $game_map.interpreter.running? || $game_message.busy?
     follow_souls
     follow_item
+    follow_tale
     refresh if !busy && changed?
     arrive if !busy && @spot && @spot_is_target && !take? && near?(@spot)
     draw_arrow(!busy && @spot && RouteFinder.opt(:SHOW_ARROW) ? @spot : nil)
@@ -2280,7 +2374,24 @@ class RouteGuide
 
   def souls?; RouteFinder.guide && RouteFinder.guide[0] == :souls; end
   def item?;  RouteFinder.guide && RouteFinder.guide[0] == :item;  end
-  def take?;  souls? || item?;                                     end
+  def tale?;  RouteFinder.guide && RouteFinder.guide[0] == :tale;  end
+  def take?;  souls? || item? || tale?;                            end
+
+  # First to where the tale is, then with it to its shelf.
+  def follow_tale
+    return @tale = nil unless tale?
+    return unless @frame % 10 == 0 || @tale.nil?
+    n = RouteFinder.guide[1]
+    state = RouteFinder.tale_state(n)
+    was, @tale = @tale, [n, state]
+    return if was == @tale || [:open, :carried].include?(state) && was.nil?
+    return @map_id = nil if [:open, :carried].include?(state)   # look for the way again
+    RouteFinder.guide = nil
+    @text = state == :shelved ? "Returned: #{RouteFinder.returned} of #{RouteFinder::TALES.size} tales" : "That tale can't be had anymore"
+    @done = DONE
+    @spot = nil
+    look
+  end
 
   def follow_item
     return unless item? && @frame % 10 == 0 && RouteFinder.item_taken?(RouteFinder.guide)
@@ -2457,14 +2568,15 @@ end
 #==============================================================================
 class Window_RoutePages < Window_HorzCommand
   def window_width; Graphics.width; end
-  def col_max;      3 + (RouteFinder.souls ? 1 : 0) + (item? ? 1 : 0); end
+  def col_max;      4 + (RouteFinder.souls ? 1 : 0) + (item? ? 1 : 0); end
   def item?;        RouteFinder.guide && RouteFinder.guide[0] == :item; end
 
   def make_command_list
     add_command("Zones", :zone)
     add_command("Bonfires", :f)
     add_command("Bosses", :b)
-    add_command("Lost souls", :souls) if RouteFinder.souls
+    add_command("Tales", :tale)
+    add_command("My souls", :souls) if RouteFinder.souls
     add_command("Item", :item) if item?
   end
 
@@ -2501,7 +2613,9 @@ class Window_RouteList < Window_Selectable
     t = @targets[index]
     rect = item_rect_for_text(index)
     guided = t == RouteFinder.guide
-    change_color(guided ? Color.new(140, 255, 160) : normal_color, !(t[0] == :f && !$game_switches[RouteFinder::BONFIRES[t[1]][4]]))
+    state = t[0] == :tale ? RouteFinder.tale_state(t[1]) : nil
+    change_color(guided ? Color.new(140, 255, 160) : state == :carried ? Color.new(255, 225, 120) : normal_color,
+                 !(t[0] == :f && !$game_switches[RouteFinder::BONFIRES[t[1]][4]]) && state != :shelved && state != :missed)
     name = t[0] == :f ? RouteFinder::BONFIRES[t[1]][0] : RouteFinder.target_name(t)
     contents.font.size = 20
     draw_text(rect, guided ? "→ " + name : name)
@@ -2531,8 +2645,9 @@ class Window_RouteDetails < Window_Base
     return unless t
     @line_y = 0
     contents.font.size = 20
+    return if t[0] == :tale && !tale(t[1])
     kind, path, block = RouteFinder.route(t)
-    line(RouteFinder.target_name(t), system_color)
+    line(RouteFinder.target_name(t), system_color) unless t[0] == :tale
     if t[0] == :b
       line("In #{RouteFinder.zone(RouteFinder::BOSSES[t[1]][1])}")
     elsif t[0] == :souls || t[0] == :item
@@ -2555,9 +2670,9 @@ class Window_RouteDetails < Window_Base
       room = (contents_height - @line_y) / line_height - 4 - (blocked ? 3 : 0)
       names = RouteFinder.names(path)
       cut = names.size > room
-      (cut ? names[0, room - 2] : names).each { |n| line("→ " + n) }
+      (cut ? names[0, [room - 2, 0].max] : names).each { |n| line("→ " + n) }
       if cut
-        line("... #{names.size - room + 1} more")
+        line("... #{names.size - [room - 2, 0].max - 1} more")
         line("→ " + names.last)
       end
       if blocked
@@ -2569,9 +2684,35 @@ class Window_RouteDetails < Window_Base
     if near && (path.nil? || kind == :closed || near[1].size < path.size)
       @line_y += 8
       n = near[1].size
-      line("Closest lit bonfire: #{near[0]}, #{n == 0 ? 'right there' : "#{n} exit#{'s' if n != 1}"}.", Color.new(255, 200, 130))
+      line("Closest bonfire: #{near[0]}, #{n == 0 ? 'right there' : "#{n} exit#{'s' if n != 1}"}.", Color.new(255, 200, 130))
     end
     contents.font.size = Font.default_size
+    change_color(normal_color)
+  end
+
+  # What to do for a tale and what you get. false if there's nothing to do.
+  def tale(n)
+    state = RouteFinder.tale_state(n)
+    line(RouteFinder.tale_name(n), system_color)
+    case state
+    when :shelved then line("Returned to the Archive.", Color.new(140, 220, 150))
+    when :missed  then line("You can't get this one anymore.", Color.new(255, 140, 120))
+    when :carried then line("You have it. Put it on its shelf in the Fairy Tale Archive.")
+    else
+      place = RouteFinder::TALES[n].goal
+      place = "#{place}, #{RouteFinder.zone(RouteFinder.target_maps([:tale, n])[0])}" if place.is_a?(String)
+      place = place[0] == :zone ? place[1] : RouteFinder.zone(place[1]) if place.is_a?(Array)
+      line("#{place}. #{RouteFinder::TALES[n].how}")
+    end
+    @line_y += 4
+    if state != :shelved && state != :missed
+      line("Reward: a Dream Soul, +5 levels", Color.new(255, 225, 120))
+    else
+      line("#{RouteFinder.returned} of #{RouteFinder::TALES.size} returned. For all: 1,000,000 souls, items or a ring from Node.")
+    end
+    state == :open || state == :carried
+  ensure
+    contents.font.size = Font.default_size unless state == :open || state == :carried
     change_color(normal_color)
   end
 
@@ -2626,6 +2767,7 @@ class Scene_RouteFinder < Scene_MenuBase
     when :f    then (0...RouteFinder::BONFIRES.size).map { |i| [:f, i] }
     when :souls then [RouteFinder.souls].compact
     when :item then RouteFinder.guide && RouteFinder.guide[0] == :item ? [RouteFinder.guide] : []
+    when :tale then @tales ||= RouteFinder.tales
     else            (0...RouteFinder::BOSSES.size).map { |i| [:b, i] }
     end
   end
@@ -2641,7 +2783,7 @@ class Scene_RouteFinder < Scene_MenuBase
       RouteFinder.guide = nil
       @list_window.refresh
       @list_window.activate
-    elsif (RouteFinder.route(t)[0] == :none && !RouteFinder.from_bonfire(t)) || (t[0] == :zone && RouteFinder.here?(t))
+    elsif (t[0] == :tale && ![:open, :carried].include?(RouteFinder.tale_state(t[1]))) || (RouteFinder.route(t)[0] == :none && !RouteFinder.from_bonfire(t)) || (t[0] == :zone && RouteFinder.here?(t))
       Sound.play_buzzer
       @list_window.activate
     else

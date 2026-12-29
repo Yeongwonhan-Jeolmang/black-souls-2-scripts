@@ -40,6 +40,7 @@ module KillConfirm
   def self.kill?(text); text.to_s.gsub(/\\+c\[\d+\]/i, "") =~ /\AKill\b/; end
 
   def self.ask?(choices, index)
+    return false if defined?(CovenantGuard) && CovenantGuard.ask?(choices[index])   # it asks already
     index >= 0 && kill?(choices[index]) && opt(:ENABLED) && !@asks_itself
   end
 

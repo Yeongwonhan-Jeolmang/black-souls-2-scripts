@@ -37,6 +37,7 @@ SCREENS = [
   ['RouteFinder',      [0x52], [0x10, 0x52],  :routefinder_check_open, :Scene_RouteFinder],
   ['SenAnywhere',      [0x45], [0x10, 0x45],  :senanywhere_check_open, :Scene_SenAnywhere],
   ['ShopAnywhere',     [0x42], [0x10, 0x42],  :shopanywhere_check_open, :Scene_ShopAnywhere],
+  ['SenLens',          [0x47], [0x10, 0x47],  :senlens_check_open, :Scene_SenLens],
   ['LevelAnywhere',    [0x55], [0x10, 0x55],  :levelanywhere_check_open, :Scene_LevelAnywhere],
   ['ItemGiver',       [0x72],       [0x10, 0x72], :itemgiver_check_open,  :Scene_ItemGiver],
   ['SoulEditor',      [0x10, 0x7A], [0x7A],       :souleditor_check_open, :Scene_SoulEditor],

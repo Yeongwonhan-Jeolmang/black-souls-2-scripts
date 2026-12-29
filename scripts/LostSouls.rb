@@ -7,7 +7,7 @@
 #    behind and where. On that map a blue arrow points to them, until you've
 #    picked them up.
 #
-#    With the Route Finder mod, its "Lost souls" page leads you back to them
+#    With the Route Finder mod, its "My souls" page leads you back to them
 #    exit by exit. With the World Map mod, they're marked there with a blue
 #    dot.
 #

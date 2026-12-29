@@ -108,6 +108,18 @@ RouteFinder.guide = [:zone, "Sewer"]
 m = $game_map
 save('on_the_map', [2, -m.display_x * 32, -m.display_y * 32, m.width * 32, m.height * 32, 0, 0, m.width, m.height])
 
+s = open_scene(Scene_RouteFinder); s.instance_variable_get(:@pages_window).select_symbol(:tale); s.show; save('route_finder_tales')
+$game_map.setup(37); open_scene(Scene_SenLens); save('sen_lens')
+$WINDOWS.clear
+$SPRITES.clear
+$game_switches[675] = $game_switches[673] = $game_switches[674] = true; $game_switches[664] = false; $game_variables[119] = 12; $game_variables[117] = 0; $game_variables[60] = 0
+$game_map.setup(207); $game_player.moveto(12, 20); o = DungeonBox.new; o.update; m = $game_map
+save("chaos_dungeon", [207, -m.display_x * 32, -m.display_y * 32, m.width * 32, m.height * 32, 0, 0, m.width, m.height])
+$game_switches[675] = false
+$WINDOWS.clear
+$SPRITES.clear
+$game_map.setup(380); [947, 948, 956].each { |i| $game_switches[i] = true }; [957, 981, 982].each { |i| $game_switches[i] = false }; $game_variables[892] = 1; $game_variables[893] = 4
+o = MansionClockBox.new; o.update; save('mansion_clock')
 $WINDOWS.clear
 $SPRITES.clear
 $game_map.setup(1)

@@ -88,7 +88,7 @@ check "Bonfire Teleport: Enter on Rest here heals", $game_party.members[0].hp > 
 key(:DOWN, :C); check "  Down, Enter travels", on_map? && $game_map.interpreter.running?
 
 # Pressed just as a battle starts: it mustn't open afterwards.
-late = [ChestFinder, RouteFinder, WorldMap, QuestTracker, BossTracker, EndingTracker, ItemGiver, SoulEditor, BonfireTeleport, SenAnywhere, ShopAnywhere, LevelAnywhere, ModMenu].reject do |m|
+late = [ChestFinder, RouteFinder, WorldMap, QuestTracker, BossTracker, EndingTracker, ItemGiver, SoulEditor, BonfireTeleport, SenLens, SenAnywhere, ShopAnywhere, LevelAnywhere, ModMenu].reject do |m|
   map_scene; s = SceneManager.scene; m.instance_variable_set(:@requested, true)
   def s.scene_changing?; true; end
   s.send("#{ { BonfireTeleport => 'bonfiretp' }[m] || m.name.downcase }_check_open"); !m.requested?

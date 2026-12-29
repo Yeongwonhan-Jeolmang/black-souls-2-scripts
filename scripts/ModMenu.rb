@@ -20,7 +20,7 @@
 #      Tracker, Shift+F8 Boss Tracker, Shift+F11 Soul Editor, N World Map,
 #      R Route Finder, L Message Backlog, I Enemy Weaknesses,
 #      E SEN Anywhere, B Shop Anywhere, U Level Up Anywhere,
-#      T Loadouts).
+#      G SEN Lens, T Loadouts).
 #
 #  CONTROLS
 #      Enter       switch the selected mod on/off (or open it, for tools)
@@ -120,10 +120,11 @@ module ModMenu
                 "Infinite Items", "Free Skills", "No Cooldowns", "No SEN Loss", "Free Upgrades", "Skeleton Key",
                 "Keep Everything", "Item Giver",
                 "Soul Editor"]],
-    ["Story",  ["Quest Tracker", "Boss Tracker", "Ending Tracker", "Kill Confirm", "Choice Notes", "No H-Scenes"]],
+    ["Story",  ["Quest Tracker", "Boss Tracker", "Ending Tracker", "Kill Confirm", "Covenant Guard", "Choice Notes",
+                "No H-Scenes"]],
     ["Battle", ["Enemy HP Display", "Enemy Weaknesses", "Damage Preview", "Turn Order"]],
     ["Map",    ["Exit Labels", "Trap Warnings", "Lost Souls Marker", "World Map", "Route Finder", "Chest Finder",
-                "Bonfire Teleport"]],
+                "SEN Lens", "Chaos Dungeon Helper", "Mansion Clock", "Bonfire Teleport"]],
     ["Tools",  ["Message Backlog", "SEN Anywhere", "Shop Anywhere", "Level Up Anywhere", "Loadouts",
                 "Borderless Fullscreen", "Hotkeys"]],
   ]
@@ -281,6 +282,7 @@ module ModMenu
     "World Map"        => [:WorldMap,        :OPEN_KEY,   false],
     "Route Finder"     => [:RouteFinder,     :OPEN_KEY,   false],
     "Enemy Weaknesses" => [:EnemyWeakness,   :OPEN_KEY,   false],
+    "SEN Lens"         => [:SenLens,         :OPEN_KEY,   false],
     "SEN Anywhere"     => [:SenAnywhere,     :OPEN_KEY,   false],
     "Shop Anywhere"    => [:ShopAnywhere,    :OPEN_KEY,   false],
     "Level Up Anywhere" => [:LevelAnywhere,  :OPEN_KEY,   false],
@@ -349,6 +351,8 @@ module ModMenu
       bool(m, :RINGS, "Rings of Avarice", "The silver and the golden one.")] end
 
     setting_mod(l, :KillConfirm, "Kill Confirm", "Asks if you're sure when you pick Kill.")
+
+    setting_mod(l, :CovenantGuard, "Covenant Guard", "Asks before a choice breaks a covenant of yours.")
 
     setting_mod(l, :ChoiceNotes, "Choice Notes", "Shows what a choice does before you pick it.") do |m| [
       bool(m, :NO_SPOILERS, "No spoilers", "Only costs, SEN and fights."),
@@ -488,6 +492,22 @@ module ModMenu
       bool(m, :SHOW_ARROW, "Arrow", "The blue arrow on their map."),
       (bool(m, :AUTO_GUIDE, "Guide me right away", "Route Finder starts by itself when you die.") if mod(:RouteFinder))] end
 
+    if mod(:SenLens) && defined?(Scene_SenLens)
+      l << Entry.new("SEN Lens", "Who's here at 70, 30 and 0 SEN.", nil, nil, [],
+                     lambda { SceneManager.goto(Scene_SenLens); true })
+    else
+      missing(l, "SEN Lens", "SenLens")
+    end
+
+    setting_mod(l, :DungeonHelper, "Chaos Dungeon Helper", "Floor, depth, who's there and the way on.") do |m| [
+      cycle(m, :DEPTH, "Depth", "Can the dungeon get harder as you go down?",
+            { :normal => "As the game", :never => "Never rises", :always => "Always rises" }),
+      bool(m, :SHOW_HERE, "Who's on this floor", "The merchant, books, Mimics and others."),
+      bool(m, :SHOW_WAY, "Way to the door", "First to the lever, then to the door.")] end
+
+    setting_mod(l, :MansionClock, "Mansion Clock", "Time and rooms with something new, Liddell house.") do |m| [
+      bool(m, :SHOW_NEW, "Rooms with something new", "What you haven't read yet, at this time of day.")] end
+
     if mod(:SenAnywhere) && defined?(Scene_SenAnywhere)
       l << Entry.new("SEN Anywhere", "Raise your SEN with drugs, 1,000 souls each.", nil, nil,
                      [bool(mod(:SenAnywhere), :WITHOUT_SELLER, "Without a seller",
@@ -564,7 +584,8 @@ end
   end
 end
 [:ItemGiver, :SoulEditor, :BonfireTeleport, :QuestTracker, :BossTracker, :EndingTracker, :ChestFinder,
- :WorldMap, :RouteFinder, :MessageBacklog, :SenAnywhere, :ShopAnywhere, :LevelAnywhere, :EnemyWeakness, :Loadouts].each do |mn|
+ :WorldMap, :RouteFinder, :MessageBacklog, :SenLens, :SenAnywhere, :ShopAnywhere, :LevelAnywhere,
+ :EnemyWeakness, :Loadouts].each do |mn|
   m = ModMenu.mod(mn)
   next unless m && m.respond_to?(:poll_key)
   m.singleton_class.class_eval do
