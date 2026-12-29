@@ -61,7 +61,7 @@ ruby integration.rb ..\..\Scripts.rvdata2     (the whole game from a built pack)
 | `route_new_game_test.rb`, `route_open_test.rb` | Whole routes from every bonfire, walked at the start of the game and with every door open |
 | `souls_route_test.rb` | Route Finder and World Map with the souls you dropped: the real death event, and walking back to souls dropped all over the game |
 | `map_test.rb` | World Map against the game's maps, and moving around in it |
-| `scenes_test.rb` | No H-Scenes with every choice in the game and every event that leads to a scene |
+| `scenes_test.rb` | No H-Scenes with every choice in the game and every event that leads to a scene; skipped scenes unlocked in the Room of Reminiscence |
 | `souls_test.rb` | Keep Souls with the game's two real death events; the Soul Editor |
 | `teleport_test.rb` | All 36 bonfires against the game's own list, and the places Teleport stays closed |
 | `items_test.rb` | What the Item Giver lists and leaves out |
