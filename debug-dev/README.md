@@ -50,6 +50,7 @@ ruby integration.rb ..\..\Scripts.rvdata2     (the whole game from a built pack)
 | `battle_info_test.rb` | Damage Preview against the game's own damage for every skill, Turn Order against its gauges in 600 fights |
 | `loadouts_test.rb` | Loadouts with real key presses |
 | `battle_play_test.rb` | Whole fights in the game's own battle screen, played with keys: the damage, healing and turns the mods promise come true, and nothing covers the commands or HP bars |
+| `improvements_test.rb` | The Mod Menu's groups and presets |
 | `battle_improvements_test.rb` | Healing in Damage Preview, hits before you in Turn Order, "Weak" in the skill list, turns on status icons |
 | `souls_test.rb` | Keep Souls with the game's two real death events; the Soul Editor |
 | `teleport_test.rb` | All 36 bonfires against the game's own list, and the places Teleport stays closed |
