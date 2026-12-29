@@ -86,4 +86,12 @@ $game_map.setup(2); $game_player.moveto(24, 57)
 s = show(Scene_BonfireTeleport); $game_party.members[0].hp = 1; key(:C)
 check "Bonfire Teleport: Enter on Rest here heals", $game_party.members[0].hp > 1 && SceneManager.scene.equal?(s)
 key(:DOWN, :C); check "  Down, Enter travels", on_map? && $game_map.interpreter.running?
+
+# Pressed just as a battle starts: it mustn't open afterwards.
+late = [ChestFinder, RouteFinder, WorldMap, QuestTracker, BossTracker, EndingTracker, ItemGiver, SoulEditor, BonfireTeleport, ModMenu].reject do |m|
+  map_scene; s = SceneManager.scene; m.instance_variable_set(:@requested, true)
+  def s.scene_changing?; true; end
+  s.send("#{ { BonfireTeleport => 'bonfiretp' }[m] || m.name.downcase }_check_open"); !m.requested?
+end
+check "a hotkey pressed as the scene changes is forgotten#{': not ' + late.inspect unless late.empty?}", late.empty?
 finish

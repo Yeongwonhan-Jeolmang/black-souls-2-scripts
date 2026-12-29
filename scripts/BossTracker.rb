@@ -542,7 +542,7 @@ class Scene_Map < Scene_Base
 
   def bosstracker_check_open
     return unless BossTracker.requested?
-    return if scene_changing?
+    return BossTracker.clear_request if scene_changing?
     if $game_map.interpreter.running? || $game_message.busy?
       BossTracker.clear_request   # not during cutscenes / events
       return

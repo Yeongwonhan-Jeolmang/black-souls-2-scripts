@@ -294,8 +294,8 @@ class Window_MessageBacklog < Window_Base
     cur = ""
     text.to_s.split(/(\s+)/).each do |w|
       test = cur + w
-      if bitmap.text_size(test).width > width && !cur.strip.empty?
-        out << cur.rstrip
+      if bitmap.text_size(test).width > width
+        out << cur.rstrip unless cur.strip.empty?
         cur = w.lstrip
         # a single very long word (or text without spaces): cut it by characters
         while bitmap.text_size(cur).width > width && cur.size > 1

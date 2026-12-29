@@ -88,7 +88,7 @@ module QuestTracker
       "Queen's Chamber, Red Castle Frissel, once the three\nknights are beaten. Keep talking to her."),
     Covenant.new("Hatta the Hatter", 74, 397, [399, 479],           398, [9_000, 9_000, 9_000],
       "Endless Tea Party. Answer \"I'm going to Alice\" and\nkeep talking to him."),
-    Covenant.new("Mock Turtle",     75,  419, [417, 424],      418, [6_000, 7_000, 8_000],
+    Covenant.new("Mock Turtle",     75,  419, [417, 424, 162],      418, [6_000, 7_000, 8_000],
       "Sea Turtle Restaurant, Beach of Grief. Talk twice\nand choose \"Calm her\"."),
     Covenant.new("Victoria",        76,  432, [430],           nil, [10_000, 12_000, 15_000],
       "Abandoned Station Hanover. Clasp her hand, then light\na bonfire in Queensland and come back."),
@@ -199,7 +199,7 @@ module QuestTracker
   # switch it needs, where
   Talk = Struct.new(:name, :map, :event, :gone, :step, :needs, :how)
   TALKS = [
-    Talk.new("Alice: Beach of Grief",       26,  30, [], nil, nil, "Beach of Grief, near the middle of the west side."),
+    Talk.new("Alice: Beach of Grief",       26,  30, [574], nil, nil, "Beach of Grief, near the middle of the west side.\nNot after it's flooded."),
     Talk.new("Alice: Carroll River",        31,  83, [], nil, nil, "Carroll River, in the east."),
     Talk.new("Alice: Croquet Grounds",      134, 27, [], nil, nil, "Croquet Grounds, Red Castle Frissel, at the top."),
     Talk.new("Alice: Ox Ward University",   155, 77, [], nil, nil, "Ox Ward University, the second area."),
@@ -214,7 +214,7 @@ module QuestTracker
     Talk.new("Red Hood: Fish Market",       91,  22, [78], nil, nil, "Billingsgate Fish Market, before you beat Bellman."),
     Talk.new("Red Hood: Slaughterhouse",    95,  35, [83], nil, nil, "Slaughterhouse, before you beat the Butcher."),
     Talk.new("Red Hood: Carroll River",     31,  82, [89], nil, nil, "Carroll River, before you beat the Beast of Conceit."),
-    Talk.new("Red Hood: Beach of Grief",    26,  32, [396, 557], nil, nil, "Beach of Grief, before you talk to Wolris."),
+    Talk.new("Red Hood: Beach of Grief",    26,  32, [396, 557, 574], nil, nil, "Beach of Grief, before you talk to Wolris."),
     Talk.new("Red Hood: Garden of Heart",   35,  72, [241], nil, nil, "Garden of the Heart, before you get past the gate\nsoldiers."),
     Talk.new("Red Hood: Red Castle",        36,  17, [243], nil, nil, "Red Castle Frissel, before you beat the Knights of\nthe Cards."),
     Talk.new("Red Hood: Mushroom Village",  39,  153, [211], nil, nil, "Mushroom Village, before you beat the Giant House."),
@@ -303,7 +303,7 @@ module QuestTracker
       TALES.map { |t| text, color = STATES[tale_state(t)]; [tale_name(t), text, color, t.how] }
     when :talks
       count = [["Talks with Alice", "#{var(ALICE_TALKS)} / #{ALICE_NEEDED}", var(ALICE_TALKS) >= ALICE_NEEDED ? :good : :plain,
-                "All six are needed for the hidden route. They stay\nuntil you've had them."],
+                "All six are needed for the hidden route. They stay,\nunless the Beach of Grief is flooded."],
                ["Talks with Red Hood", "#{var(RED_TALKS)} / #{RED_NEEDED}", var(RED_TALKS) >= RED_NEEDED ? :good : :plain,
                 "Ten are needed for the hidden route. Most of them can\nbe missed."]]
       count + TALKS.map { |t| text, color = STATES[talk_state(t)]; [t.name, text, color, t.how] }
@@ -530,7 +530,7 @@ class Scene_Map < Scene_Base
 
   def questtracker_check_open
     return unless QuestTracker.requested?
-    return if scene_changing?
+    return QuestTracker.clear_request if scene_changing?
     if $game_map.interpreter.running? || $game_message.busy?
       QuestTracker.clear_request      # not during cutscenes / events
       return

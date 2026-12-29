@@ -98,4 +98,9 @@ check "opens in the middle of a conversation", s.instance_variable_get(:@backlog
 def Input.trigger?(k); k == :B; end
 s.update
 check "Esc closes it and the conversation goes on", s.instance_variable_get(:@backlog_window).nil?
+
+w = Window_MessageBacklog.new
+long = w.wrap("a" * 200, 400, w.contents)
+check "Message Backlog: a long word without spaces is cut into lines", long.join == "a" * 200 && long.size > 1 && long.all? { |l| w.contents.text_size(l).width <= 400 }
+w.dispose
 finish

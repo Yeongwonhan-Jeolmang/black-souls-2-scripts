@@ -2012,6 +2012,7 @@ class Scene_WorldMap < Scene_MenuBase
     n = $game_variables[19].to_i
     return unless $game_switches[69] && n > 0
     map, sx, sy = [21, 22, 23].map { |v| $game_variables[v] }
+    map = WorldMap::SAME[map] || map
     return if @painter ? map != @picked : !@shown.include?(map)
     x, y = (@painter ? area_spot(sx, sy) : spot(map, sx, sy)).map { |v| v.round }
     return unless on_screen?(x, y)
@@ -2247,7 +2248,7 @@ class Scene_Map < Scene_Base
 
   def worldmap_check_open
     return unless WorldMap.requested?
-    return if scene_changing?
+    return WorldMap.clear_request if scene_changing?
     if $game_map.interpreter.running? || $game_message.busy?
       WorldMap.clear_request   # not during cutscenes / events
       return

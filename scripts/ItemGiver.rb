@@ -449,7 +449,7 @@ class Scene_Map < Scene_Base
 
   def itemgiver_check_open
     return unless ItemGiver.requested?
-    return if scene_changing?
+    return ItemGiver.clear_request if scene_changing?
     if $game_map.interpreter.running? || $game_message.busy?
       ItemGiver.clear_request       # not during cutscenes / events
       return

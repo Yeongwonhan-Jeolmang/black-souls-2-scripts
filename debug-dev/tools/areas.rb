@@ -13,6 +13,10 @@ module Areas
   # that are the same as another one.
   NOWHERE = [7, 29, 100, 183, 185, 199, 201, 280, 407, 364, 365, 366, 367, 368, 373]
 
+  # The same place later in the story, on a map of its own: the Beach of Grief
+  # once it's flooded. Not on the World Map, but you do walk through it.
+  AGAIN = { 201 => 26 }
+
   # :world, :ending, :dungeon or :nowhere. The nearest one up the list counts.
   def self.kind(id)
     20.times do

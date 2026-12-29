@@ -89,4 +89,7 @@ right = steps.each_with_index.all? do |(s, m, e), i|
   sets && !was && T.lines(:h)[i + 1][0]
 end
 check "H: every step is ticked by the game's own event", right && T.state(:h) == :ready
+
+reset([574], 10 => 5); a = T.state(:g); $game_self_switches[[26, 30, "A"]] = true; b = T.state(:g)
+check "the flood closes F and G if you haven't talked to Alice on the beach", a == :closed && b == :open
 finish

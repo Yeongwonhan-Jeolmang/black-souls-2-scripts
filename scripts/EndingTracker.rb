@@ -67,7 +67,7 @@ module EndingTracker
   COVENANTS = [
     ["Node", 68, [173], nil], ["Bill", 69, [187, 191], 188], ["Dodo", 70, [194, 200], 195],
     ["Shisha", 71, [204, 208, 209], 203], ["The Duchess", 72, [215], 220], ["The Hatter", 74, [399, 479], 398],
-    ["Mock Turtle", 75, [417, 424], 418], ["Wolris", 81, [549, 566, 567], 550], ["Dum and Dee", 100, [227, 228, 596], 226],
+    ["Mock Turtle", 75, [417, 424, 162], 418], ["Wolris", 81, [549, 566, 567], 550], ["Dum and Dee", 100, [227, 228, 596], 226],
   ]
 
   # Endings, in the order they're listed: [name, page, seen?]
@@ -146,8 +146,10 @@ module EndingTracker
     return on_hidden_route(side, name, last) if sw(HIDDEN)
     alice, red = var(ALICE), var(RED_HOOD)
     chosen = sw(517)
+    # One of the talks is on the Beach of Grief, until that's flooded.
+    drowned = sw(574) && !$game_self_switches[[26, 30, "A"]]
     list = [
-      [chosen || alice >= 6, "All 6 talks with Alice at 0 SEN (#{alice})"],
+      [chosen || alice >= 6 ? true : drowned ? :lost : false, "All 6 talks with Alice at 0 SEN (#{alice})"],
       [chosen || red >= 10, "10 talks with Red Hood at 0 SEN (#{red})"],
       [chosen || $game_party.has_item?($data_armors[LEAFS_RING], true), "Leaf's Ring in your bag or worn"],
       [chosen || sw(FINISHED) || sw(G_SEEN), "Any ending"],
@@ -342,7 +344,7 @@ class Scene_Map < Scene_Base
 
   def endingtracker_check_open
     return unless EndingTracker.requested?
-    return if scene_changing?
+    return EndingTracker.clear_request if scene_changing?
     if $game_map.interpreter.running? || $game_message.busy?
       EndingTracker.clear_request   # not during cutscenes / events
       return

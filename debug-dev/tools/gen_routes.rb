@@ -24,7 +24,7 @@ GATES = KURE::RegionPass::SWITH_PASS.each_with_index.select { |s, _| s }.map { |
 GATE_PAGES = GATES.map { |g| [[[], nil], [[[:sw, g[2]]], 1]] }
 
 maps = {}
-Dir[File.join(Cfg::DATA_COPY, 'Map[0-9]*.rvdata2')].sort.each { |f| id = f[/\d+(?=\.)/].to_i; maps[id] = load_data(f) if Areas.kind(id) == :world }
+Dir[File.join(Cfg::DATA_COPY, 'Map[0-9]*.rvdata2')].sort.each { |f| id = f[/\d+(?=\.)/].to_i; maps[id] = load_data(f) if Areas.kind(id) == :world || Areas::AGAIN[id] }
 
 #--- Jumps and ladders: events that move you more than one tile
 STEPS = { 1 => [0, 1], 2 => [-1, 0], 3 => [1, 0], 4 => [0, -1], 5 => [-1, 1], 6 => [1, 1], 7 => [-1, -1], 8 => [1, -1] }

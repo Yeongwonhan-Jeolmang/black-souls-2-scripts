@@ -265,7 +265,7 @@ class Scene_Map < Scene_Base
 
   def bonfiretp_check_open
     return unless BonfireTeleport.requested?
-    return if scene_changing?
+    return BonfireTeleport.clear_request if scene_changing?
     return if $game_player.moving?    # wait until the step finishes
     BonfireTeleport.clear_request
     destinations = BonfireTeleport.choices

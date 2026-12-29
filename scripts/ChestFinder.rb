@@ -607,7 +607,16 @@ module ChestFinder
   # :gone   the story has removed it
   CORPSE_PAGES = [[[], :left], [[[:self, "A"]], :done], [[[:self, "B"]], :none], [[[:sw, 14]], :later]]
 
+  # Under water for good once the Beach of Grief is flooded: the old beach,
+  # and what you could only get to from there.
+  FLOOD, FLOODED = 574, [26, 27, 252]
+
   def self.state(map_id, event_id)
+    now = state_there(map_id, event_id)
+    now != :done && $game_switches[FLOOD] && FLOODED.include?(map_id) ? :gone : now
+  end
+
+  def self.state_there(map_id, event_id)
     return dungeon_state(event_id) if dungeon?(map_id)
     pages = SPECIAL[[map_id, event_id]] || (CORPSES[map_id] && CORPSES[map_id].include?(event_id) ? CORPSE_PAGES : nil)
     return $game_self_switches[[map_id, event_id, "A"]] ? :done : :left unless pages
@@ -1051,7 +1060,7 @@ class Scene_Map < Scene_Base
 
   def chestfinder_check_open
     return unless ChestFinder.requested?
-    return if scene_changing?
+    return ChestFinder.clear_request if scene_changing?
     if $game_map.interpreter.running? || $game_message.busy?
       ChestFinder.clear_request   # not during cutscenes / events
       return

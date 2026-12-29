@@ -55,6 +55,7 @@ $game_self_switches[[181, t.shelf, "A"]] = true
 check "#{Q.tale_name(t)}: open, missed, with you, returned", [a, b, c, Q.tale_state(t)] == [:open, :missed, :carried, :shelved]
 
 # Talks at 0 SEN: each event is where it says, counts, and ends when it says.
+# (574: map 26 is flooded, and another one takes its place.)
 bad = Q::TALKS.reject do |t|
   e = load_data(sprintf('Data/Map%03d.rvdata2', t.map)).events[t.event]; ps = e.pages
   var = t.name.start_with?("Alice") ? 10 : 9
@@ -65,7 +66,7 @@ bad = Q::TALKS.reject do |t|
   need = t.needs.nil? || [conds.switch1_id, conds.switch2_id].include?(t.needs)
   gone = after.map { |c| c.switch1_valid ? c.switch1_id : nil }.compact
   step = after.map { |c| c.variable_valid && c.variable_id == 11 ? c.variable_value : nil }.compact[0]
-  low && need && (t.gone - gone).empty? && (gone - t.gone - [14, 178]).empty? && step == t.step && ps[at].list.any? { |c| [121, 122, 123].include?(c.code) }
+  low && need && (t.gone - gone - (t.map == 26 ? [574] : [])).empty? && (gone - t.gone - [14, 178]).empty? && step == t.step && ps[at].list.any? { |c| [121, 122, 123].include?(c.code) }
 end
 check "all #{Q::TALKS.size} talks are the game's#{bad.empty? ? '' : ": #{bad.map(&:name).inspect}"}", bad.empty?
 all = Dir[File.join(Cfg::DATA_COPY, 'Map[0-9]*.rvdata2')].map { |f| load_data(f).events.map { |i, e| e.pages.any? { |p| p.list.any? { |c| c.code == 122 && [9, 10].include?(c.parameters[0]) && c.parameters[2] == 1 } } ? [f[/\d+(?=\.)/].to_i, i] : nil }.compact }.flatten(1)
@@ -99,4 +100,12 @@ Q.check_alerts; V[11] = 9; Q.check_alerts; Q.check_alerts
 check "banner: once, when a warning turns urgent", $shown == ["! Jubjub: before the story's 10th step"]
 Q.forget_alerts; Q.check_alerts
 check "banner: not for what was already urgent in a loaded save", $shown.size == 1
+
+# The flood on the Beach of Grief ends two talks and the Mock Turtle's covenant.
+talk = lambda { |n| QuestTracker.talk_state(QuestTracker::TALKS.find { |t| t.name == n }) }
+$game_self_switches[[26, 30, "A"]] = false; $game_switches[574] = false; $game_switches[162] = false; a = talk["Alice: Beach of Grief"]
+$game_switches[574] = true; b = talk["Alice: Beach of Grief"]; $game_self_switches[[26, 30, "A"]] = true; c = talk["Alice: Beach of Grief"]
+$game_switches[417] = $game_switches[424] = $game_switches[418] = false; $game_switches[162] = true
+check "the flood: the talk with Alice there is missed, unless you've had it", [a, b, c] == [:open, :missed, :done]
+check "  and the Mock Turtle is lost", QuestTracker.covenant_state(QuestTracker.covenant("Mock Turtle")) == :lost
 finish

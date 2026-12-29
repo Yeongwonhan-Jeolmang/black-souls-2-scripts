@@ -840,7 +840,7 @@ class Scene_Map < Scene_Base
 
   def modmenu_check_open
     return unless ModMenu.requested?
-    return if scene_changing?
+    return ModMenu.clear_request if scene_changing?
     if $game_map.interpreter.running? || $game_message.busy?
       ModMenu.clear_request          # not during cutscenes / events
       return

@@ -409,7 +409,7 @@ class Scene_Map < Scene_Base
 
   def souleditor_check_open
     return unless SoulEditor.requested?
-    return if scene_changing?
+    return SoulEditor.clear_request if scene_changing?
     if $game_map.interpreter.running? || $game_message.busy?
       SoulEditor.clear_request       # not during cutscenes / events
       return

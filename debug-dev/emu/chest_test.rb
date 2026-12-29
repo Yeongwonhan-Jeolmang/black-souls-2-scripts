@@ -104,4 +104,8 @@ $game_map.setup(5); check "  back in town as before", F.dungeon?(5) == false && 
 longest = "Items left: 99   nearest 199 right, 199 down"
 b = Bitmap.new(1, 1); b.font.size = 20
 check "the counter has room for its longest text", b.text_size(longest).width + 16 <= ChestMarks::WIDTH
+
+fl = [26, 27, 252].map { |m| $game_switches[574] = false; a = ChestFinder.left_on(m).size; $game_switches[574] = true; [a, ChestFinder.left_on(m).size] }
+$game_switches[574] = false
+check "what the flood took isn't counted as left (#{fl.inspect})", fl.any? { |a, _| a > 0 } && fl.all? { |_, b| b == 0 }
 finish

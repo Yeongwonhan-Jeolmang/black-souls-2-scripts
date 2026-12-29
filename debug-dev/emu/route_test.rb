@@ -130,4 +130,19 @@ walks = 0; R.singleton_class.send(:alias_method, :walk_before, :walk_out)
 R.define_singleton_method(:walk_out) { walks += 1; walk_before }
 $game_player.moveto(24, 58); a = R.from_here; 20.times { R.from_here }
 check "...walked once, not for every line of the list", walks == 1 && R.from_here == a
+
+# The Beach of Grief floods for good: another map from then on, and what was
+# behind it is gone.
+$game_switches[574] = true; R.origin = nil
+goto([201, 7, 38]); there = R.route([:zone, "Lutwidge Town"])[0]
+goto([93, 30, 1]); beach = R.route([:zone, "Beach of Grief"])[0]; food = R.route([:zone, "Sea Turtle Restaurant"])[0]
+check "the flooded beach: you can be led there and away again", there == :open && beach == :open && food == :none
+into = R::EXITS.map { |e| e[2] == :pages ? e[3].map { |_, t| t } : [e[2]] }.flatten(1).compact.uniq
+stuck = into.reject { |t| R::REACH[t] }.map { |t| t[0] }.uniq
+check "every other place an exit leads to is known too, but for endings and scenes (#{stuck.inspect})", stuck.sort == [48, 100, 183, 199, 362, 378, 408]
+$game_switches[574] = false
+
+# A save from another version of the mod.
+stale = [[:zone, "Nowhere"], [:f, 99], [:b, 999], [:what]].reject { |t| R.guide = t; g = RouteGuide.new; 35.times { g.update }; R.guide.nil? }
+check "a target that isn't there anymore is dropped", stale.empty?
 finish

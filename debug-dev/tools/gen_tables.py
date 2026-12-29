@@ -8,7 +8,7 @@ Needs maps.json, route.json, world.json and the pictures.
 import base64, collections, json, os, re, sys, zlib
 import numpy as np
 from PIL import Image
-from build_world import START
+from build_world import SAME, START
 from paths import IMG, SCRIPTS, need
 
 WRITE = "--write" in sys.argv
@@ -112,6 +112,7 @@ def route_tables():
         order += [n for n in sorted(leads[m]) if n not in order]
     order += [m for m in sorted(leads) if m not in order]
     names = {i: a["n"] for i, a in AREAS.items() if not a["f"]}
+    names.update({again: names[i] for again, i in SAME.items()})
     zones = {}
     for m in order:
         if names.get(m) and m not in zones.get(names[m], []):
