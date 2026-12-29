@@ -17,12 +17,13 @@ want = Cfg::SLOT_NAMES - ['Mod Menu'] + ['Hotkeys']
 check "menu lists everything#{(want - by.keys).empty? ? '' : ': missing ' + (want - by.keys).inspect}", by.keys.sort == want.sort
 check "nothing is marked as not installed", by.values.all?(&:available?)
 keys = { 'God Mode' => 'F7', 'One-Hit Kill' => 'F8', 'Stealth Mode' => 'F4', 'Item Giver' => 'F3', 'Soul Editor' => 'Shift+F11', 'Bonfire Teleport' => 'F11', 'Loadouts' => 'T', 'Enemy Weaknesses' => 'I',
-         'Quest Tracker' => 'Shift+F3', 'Boss Tracker' => 'Shift+F8', 'Ending Tracker' => 'Shift+F7', 'Chest Finder' => 'F6', 'World Map' => 'N', 'Route Finder' => 'R', 'Exit Labels' => nil, 'Choice Notes' => nil, 'No H-Scenes' => nil,
+         'Quest Tracker' => 'Shift+F3', 'Boss Tracker' => 'Shift+F8', 'Ending Tracker' => 'Shift+F7', 'Chest Finder' => 'F6', 'World Map' => 'N', 'Route Finder' => 'R', 'SEN Anywhere' => 'E', 'Shop Anywhere' => 'B', 'Kill Confirm' => nil, 'Lost Souls Marker' => nil, 'No SEN Loss' => nil,
+         'Exit Labels' => nil, 'Choice Notes' => nil, 'No H-Scenes' => nil,
          'Message Backlog' => 'L', 'Keep Souls' => nil, 'Always Escape' => nil, 'Infinite Flasks' => nil, 'Infinite Items' => nil, 'Turn Order' => nil }
 check "each row shows its hotkey", keys.all? { |l, k| by[l].key == k }
 
 check "Keep Souls, Always Escape and Stealth Mode start off", !KeepSouls.opt(:ENABLED) && !AlwaysEscape.opt(:ENABLED) && !StealthMode.enabled?
-check "Infinite Flasks and Infinite Items start off", [InfiniteFlasks, InfiniteItems].none? { |m| m.opt(:ENABLED) }
+check "the new cheats and the endless ones start off", [InfiniteFlasks, InfiniteItems, NoSenLoss, FreeUpgrades, SkeletonKey, KeepEverything].none? { |m| m.opt(:ENABLED) }
 by['Keep Souls'].set.call(true)
 ModSettings.instance_variable_set(:@data, nil)        # as if the game restarted
 check "Keep Souls on survives a restart", KeepSouls.opt(:ENABLED) == true

@@ -1849,6 +1849,7 @@ module RouteFinder
     when :var  then $game_variables[c[1]] >= c[2]
     when :self then $game_self_switches[[map, c[1], c[2]]]
     when :item
+      return true if defined?(SkeletonKey) && c[1] == SkeletonKey::KEY && SkeletonKey.on?
       $game_party.has_item?($data_items[c[1]])
     when :worn then $game_party.members.any? { |a| a.equips.include?($data_armors[c[1]]) }
     end

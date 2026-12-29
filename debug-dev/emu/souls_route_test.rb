@@ -1,4 +1,4 @@
-# Route Finder leading to the souls you dropped, and World Map marking them:
+# Lost Souls Marker, Route Finder leading to the souls and World Map marking them:
 # dying with the game's own event, and walking back.
 require_relative 'harness'
 require_relative 'talk'
@@ -34,6 +34,36 @@ RouteFinder.origin = nil; die(53, 20, 60, 500); RouteFinder.guide = RouteFinder.
 check "dying again on the way: it leads to the new ones", RouteFinder.guide == [:souls, 4, 30, 20] && $game_variables[19] == 700
 RouteFinder.guide = nil
 die(53, 20, 60, 0); check "dying without souls: nothing to show", RouteFinder.souls.nil?
+
+L = LostSouls; m = nil
+def line_of(m); l = win(m, :@line); l && l.visible ? win(m, :@drawn) : nil; end
+look = lambda { |*| m = LostSoulsMarker.new; m.update; m }
+fresh(2, 24, 57); $game_switches[69] = false; $game_variables[19] = 0; $game_actors[2].change_level(20, false)
+look.call; check "Lost Souls Marker: nothing before you've died", line_of(m).nil? && win(m, :@arrow).nil?
+RouteFinder.origin = [53, 23, 78]; die(53, 20, 60, 12_345); look.call
+check "  after dying: #{line_of(m)}", line_of(m) == "12,345 lost souls in Rabbit Hole" && win(m, :@arrow).nil?
+$game_map.setup(53); $game_player.moveto(23, 78); look.call; b = win(m, :@arrow)
+check "  on their map: #{line_of(m)}, with an arrow on the screen", line_of(m) == "12,345 lost souls on this map" && b.visible && b.x.between?(0, 640) && b.y.between?(0, 480)
+set(L, false, :SHOW_ARROW); set(L, false, :SHOW_LINE); m.update; check "  both can be switched off", !win(m, :@arrow).visible && line_of(m).nil?; set(L, true, :SHOW_ARROW); set(L, true, :SHOW_LINE)
+RouteFinder.guide = RouteFinder.souls; m.update; check "  not twice while Route Finder leads you", !win(m, :@arrow).visible && line_of(m).nil?; RouteFinder.guide = nil
+it = Game_Interpreter.new; it.setup($data_common_events[32].list); 100.times { it.update; $game_message.clear }; m.update
+check "  gone once you've picked them up", line_of(m).nil? && !win(m, :@arrow).visible
+set(L, true, :AUTO_GUIDE); look.call; check "'Guide me right away': not for ones it has seen", RouteFinder.guide.nil?
+die(53, 20, 61, 900); look.call; check "  starts after a death", RouteFinder.guide == [:souls, 53, 20, 61]
+RouteFinder.guide = nil; look.call; check "  only once: you can stop it", RouteFinder.guide.nil?; set(L, false, :AUTO_GUIDE)
+sw(69); var(19, 5); var(21, 48); check "a map without a spot for them: #{L.text}", L.text.end_with?("gone for good")
+# Where it says you can get them, the game's own event has to appear there.
+real = Dir[File.join(Cfg::DATA_COPY, 'Map[0-9]*.rvdata2')].map { |f| f[/\d+(?=\.)/].to_i }.select do |id|
+  fresh(2); var(19, 100); sw(69); var(21, id); var(22, 1); var(23, 1)
+  $game_player.reserve_transfer(id, 0, 0); $game_player.perform_transfer; $game_map.refresh
+  e = ev(1); e && e.pos?(1, 1) && e.list && e.list.any? { |c| c.code == 117 && c.parameters == [32] }
+end
+ids = Dir[File.join(Cfg::DATA_COPY, 'Map[0-9]*.rvdata2')].map { |f| f[/\d+(?=\.)/].to_i }
+mine = ids.select { |id| L.reachable?(id) }
+check "it knows which maps you can pick them up on (#{mine.size}; #{(real - mine).inspect} #{(mine - real).inspect})", mine.sort == real.sort && mine.size > 100
+wide = ids.map { |id| $game_variables[21] = id; $game_variables[19] = 99_999_999; b = Bitmap.new(10, 10); b.font.size = 20; [b.text_size(L.text).width, L.zone(id)] }.max
+check "the longest line fits (#{wide.inspect})", wide[0] < 640 - 30
+sw(69, false)
 
 class Scene_MenuBase; def create_background; end; def dispose_background; end; end
 fresh(2, 24, 57); sw(69); var(19, 12_345); var(21, 53); var(22, 20); var(23, 60)

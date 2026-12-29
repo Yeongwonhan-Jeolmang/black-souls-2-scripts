@@ -51,7 +51,7 @@ KURE::ShortMove::MOVE_LIST.each { |m| $game_switches[m[0][1]] = true }
 
 puts "", "Every frame on the map (average, on #{RouteFinder::REACH.keys.map(&:first).uniq.size} maps)"
 RouteFinder.guide = [:zone, "Mushroom Village"]
-overlays = { "Route Finder arrow" => RouteGuide.new, "Exit Labels" => ExitLabelSprites.new, "Chest Finder arrows" => ChestMarks.new }
+overlays = { "Route Finder arrow" => RouteGuide.new, "Exit Labels" => ExitLabelSprites.new, "Chest Finder arrows" => ChestMarks.new, "Lost Souls Marker" => LostSoulsMarker.new }
 times = Hash.new { |h, k| h[k] = Timer.new }
 map_scene
 RouteFinder::REACH.keys.group_by(&:first).each do |map, spots|
@@ -79,7 +79,7 @@ $game_map.setup(2)
 $game_player.moveto(24, 57)
 RouteFinder.origin = [2, 24, 57]
 300.times { |i| MessageBacklog.add(:say, "Alice", ["Line #{i} of something that somebody said."] * 3, "", 0) }
-[Scene_ModMenu, Scene_ItemGiver, Scene_SoulEditor, Scene_BonfireTeleport, Scene_Loadouts, Scene_QuestTracker, Scene_BossTracker,
+[Scene_ModMenu, Scene_ItemGiver, Scene_SoulEditor, Scene_BonfireTeleport, Scene_Loadouts, Scene_ShopAnywhere, Scene_ShopSearch, Scene_SenAnywhere, Scene_QuestTracker, Scene_BossTracker,
  Scene_EndingTracker, Scene_ChestFinder, Scene_RouteFinder, Scene_WorldMap, Scene_MessageBacklog].each do |scene|
   map_scene
   SceneManager.call(scene)

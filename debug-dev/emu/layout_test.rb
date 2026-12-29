@@ -87,6 +87,19 @@ l.select(l.entries.index { |e| e.label == "My preset 1" }); s.on_options; tight(
 $game_system.instance_variable_set(:@route_guide, [:item, 2, 26, 5, 5]); $game_switches[69] = true; $game_variables[19] = 9_999_999; $game_variables[21] = 325; $game_variables[22] = $game_variables[23] = 5
 s = open_scene(Scene_RouteFinder); tight("Route Finder with every page")
 s.instance_variable_get(:@pages_window).select_symbol(:souls); s.show; tight("Route Finder, lost souls"); RouteFinder.guide = nil; $game_switches[69] = false
+ShopAnywhere::SELLERS.each { |x| ShopAnywhere.log[x.name] = true }
+$game_switches[51] = $game_switches[176] = true; $game_variables[11] = 12; $game_self_switches[[101, 9, "A"]] = true
+s = open_scene(Scene_ShopAnywhere); w = s.instance_variable_get(:@list_window)
+check "Shop Anywhere: every seller listed, and the row to find an item", w.item_max == ShopAnywhere::SELLERS.size + 1
+w.item_max.times { |i| w.select(i); s.update; tight("Shop Anywhere line #{i + 1}") }
+s = open_scene(Scene_ShopSearch); w = s.instance_variable_get(:@stock_window)
+w.item_max.times { |i| w.select(i); s.update; tight("Shop search, #{w.item.name}") }
+[[0, 0], [2, 0], [3, 5_000], [1, 99_999]].each do |drugs, souls|
+  $game_party.lose_item($data_items[62], 99); $game_party.gain_item($data_items[62], drugs); $game_party.gain_item($data_items[88], 1)
+  $game_party.lose_gold($game_party.gold); $game_party.gain_gold(souls); $game_variables[38] = 0; SenAnywhere.meet if drugs > 1
+  s = open_scene(Scene_SenAnywhere); tight("SEN Anywhere, #{drugs} drugs and #{souls} souls")
+end
+$game_variables[38] = 100; $game_party.gain_gold(99_999_999)
 s = open_scene(Scene_Loadouts); w = s.instance_variable_get(:@list_window)
 5.times { |i| w.select(i); s.update; tight("Loadouts #{i + 1}") }
 $game_party.gain_item(names[0], 1)

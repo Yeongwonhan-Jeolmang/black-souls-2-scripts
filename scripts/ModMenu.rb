@@ -19,7 +19,7 @@
 #      F11 Bonfire Teleport, Shift+F3 Quest Tracker, Shift+F7 Ending
 #      Tracker, Shift+F8 Boss Tracker, Shift+F11 Soul Editor, N World Map,
 #      R Route Finder, L Message Backlog, I Enemy Weaknesses,
-#      T Loadouts).
+#      E SEN Anywhere, B Shop Anywhere, T Loadouts).
 #
 #  CONTROLS
 #      Enter       switch the selected mod on/off (or open it, for tools)
@@ -43,7 +43,8 @@ module ModSettings
   FILE = "ModToggles.dat"
 
   # Mods that start OFF until switched on in the menu.
-  DEFAULT_OFF = [:KeepSouls, :AlwaysEscape, :InfiniteFlasks, :InfiniteItems]
+  DEFAULT_OFF = [:KeepSouls, :AlwaysEscape, :InfiniteFlasks, :InfiniteItems, :NoSenLoss, :FreeUpgrades, :SkeletonKey,
+                 :KeepEverything]
 
   @keys = {}
 
@@ -115,11 +116,12 @@ module ModMenu
   # The pages of the menu. What isn't in one is only under "All".
   GROUPS = [
     ["Cheats", ["God Mode", "One-Hit Kill", "Stealth Mode", "Keep Souls", "Always Escape", "Infinite Flasks",
-                "Infinite Items", "Item Giver", "Soul Editor"]],
-    ["Story",  ["Quest Tracker", "Boss Tracker", "Ending Tracker", "Choice Notes", "No H-Scenes"]],
+                "Infinite Items", "No SEN Loss", "Free Upgrades", "Skeleton Key", "Keep Everything", "Item Giver",
+                "Soul Editor"]],
+    ["Story",  ["Quest Tracker", "Boss Tracker", "Ending Tracker", "Kill Confirm", "Choice Notes", "No H-Scenes"]],
     ["Battle", ["Enemy HP Display", "Enemy Weaknesses", "Damage Preview", "Turn Order"]],
-    ["Map",    ["Exit Labels", "World Map", "Route Finder", "Chest Finder", "Bonfire Teleport"]],
-    ["Tools",  ["Message Backlog", "Loadouts", "Borderless Fullscreen", "Hotkeys"]],
+    ["Map",    ["Exit Labels", "Lost Souls Marker", "World Map", "Route Finder", "Chest Finder", "Bonfire Teleport"]],
+    ["Tools",  ["Message Backlog", "SEN Anywhere", "Shop Anywhere", "Loadouts", "Borderless Fullscreen", "Hotkeys"]],
   ]
 
   def self.mod(name)
@@ -184,7 +186,7 @@ module ModMenu
   #--------------------------------------------------------------------------
   PERSONAL   = ["No H-Scenes", "Borderless Fullscreen", "Hotkeys"]
   CHEATS     = ["God Mode", "One-Hit Kill", "Stealth Mode", "Keep Souls", "Always Escape", "Infinite Flasks",
-                "Infinite Items"]
+                "Infinite Items", "No SEN Loss", "Free Upgrades", "Skeleton Key", "Keep Everything"]
   OWN = [:mm_preset_1, :mm_preset_2]
 
   # The mods a preset can switch.
@@ -274,6 +276,8 @@ module ModMenu
     "World Map"        => [:WorldMap,        :OPEN_KEY,   false],
     "Route Finder"     => [:RouteFinder,     :OPEN_KEY,   false],
     "Enemy Weaknesses" => [:EnemyWeakness,   :OPEN_KEY,   false],
+    "SEN Anywhere"     => [:SenAnywhere,     :OPEN_KEY,   false],
+    "Shop Anywhere"    => [:ShopAnywhere,    :OPEN_KEY,   false],
     "Loadouts"         => [:Loadouts,        :SWAP_KEY,   false],
   }
 
@@ -320,6 +324,20 @@ module ModMenu
 
     setting_mod(l, :InfiniteItems, "Infinite Items", "Using an item doesn't use it up.") do |m| [
       bool(m, :ONE_TIME_ITEMS, "Souls and boosts too", "Also souls, stat boosts and scrolls.")] end
+
+    setting_mod(l, :NoSenLoss, "No SEN Loss", "Killing and cruel choices don't lower your SEN.") do |m| [
+      bool(m, :ITEMS, "Items still cost SEN", "Black Souls, Girl's Photo, Blackwell's Blood Vial.")] end
+
+    setting_mod(l, :FreeUpgrades, "Free Upgrades", "Reinforcing weapons takes no ore.")
+
+    setting_mod(l, :SkeletonKey, "Skeleton Key", "Master Key doors open without a key.")
+
+    setting_mod(l, :KeepEverything, "Keep Everything", "New Game Plus doesn't take your special items.") do |m| [
+      bool(m, :FAIRY_TALES, "Tales", "Also brings back the ones on the shelves."),
+      bool(m, :KEY_ITEMS, "Key items", "Train Ticket and Edith's Ring: some ways open early."),
+      bool(m, :RINGS, "Rings of Avarice", "The silver and the golden one.")] end
+
+    setting_mod(l, :KillConfirm, "Kill Confirm", "Asks if you're sure when you pick Kill.")
 
     setting_mod(l, :ChoiceNotes, "Choice Notes", "Shows what a choice does before you pick it.") do |m| [
       bool(m, :NO_SPOILERS, "No spoilers", "Only costs, SEN and fights."),
@@ -448,6 +466,29 @@ module ModMenu
       missing(l, "Bonfire Teleport", "BonfireTeleport")
     end
 
+    setting_mod(l, :LostSouls, "Lost Souls Marker", "Shows where you dropped your souls.") do |m| [
+      bool(m, :SHOW_LINE, "Line at the bottom", "How many there are, and where."),
+      bool(m, :SHOW_ARROW, "Arrow", "The blue arrow on their map."),
+      (bool(m, :AUTO_GUIDE, "Guide me right away", "Route Finder starts by itself when you die.") if mod(:RouteFinder))] end
+
+    if mod(:SenAnywhere) && defined?(Scene_SenAnywhere)
+      l << Entry.new("SEN Anywhere", "Raise your SEN with drugs, 1,000 souls each.", nil, nil,
+                     [bool(mod(:SenAnywhere), :WITHOUT_SELLER, "Without a seller",
+                           "Buy before you've met one, or when they're gone.")].compact,
+                     lambda { SceneManager.goto(Scene_SenAnywhere); true })
+    else
+      missing(l, "SEN Anywhere", "SenAnywhere")
+    end
+
+    if mod(:ShopAnywhere) && defined?(Scene_ShopAnywhere)
+      l << Entry.new("Shop Anywhere", "The shops of everyone you've met.", nil, nil,
+                     [bool(mod(:ShopAnywhere), :GONE_TOO, "Gone sellers too",
+                           "Also from those who are gone or won't talk.")].compact,
+                     lambda { SceneManager.goto(Scene_ShopAnywhere); true })
+    else
+      missing(l, "Shop Anywhere", "ShopAnywhere")
+    end
+
     if mod(:Loadouts) && defined?(Scene_Loadouts)
       l << Entry.new("Loadouts", "Sets of gear and Techniques to swap between.", nil, nil, [],
                      lambda { SceneManager.goto(Scene_Loadouts); true })
@@ -499,7 +540,7 @@ end
   end
 end
 [:ItemGiver, :SoulEditor, :BonfireTeleport, :QuestTracker, :BossTracker, :EndingTracker, :ChestFinder,
- :WorldMap, :RouteFinder, :MessageBacklog, :EnemyWeakness, :Loadouts].each do |mn|
+ :WorldMap, :RouteFinder, :MessageBacklog, :SenAnywhere, :ShopAnywhere, :EnemyWeakness, :Loadouts].each do |mn|
   m = ModMenu.mod(mn)
   next unless m && m.respond_to?(:poll_key)
   m.singleton_class.class_eval do

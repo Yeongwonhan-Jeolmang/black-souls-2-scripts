@@ -24,7 +24,7 @@ if has('StealthMode')
   check "Shift+F4 and Alt+F4 do NOT toggle Stealth Mode", StealthMode.enabled? == b
 end
 check "Always Escape #{menu ? 'starts off with the menu' : 'is on by itself'}", AlwaysEscape.opt(:ENABLED) == !menu if has('AlwaysEscape')
-%w[InfiniteFlasks InfiniteItems].each { |n| check "#{n} #{menu ? 'starts off with the menu' : 'is on by itself'}", Object.const_get(n).opt(:ENABLED) == !menu if has(n) }
+%w[InfiniteFlasks InfiniteItems NoSenLoss FreeUpgrades SkeletonKey KeepEverything].each { |n| check "#{n} #{menu ? 'starts off with the menu' : 'is on by itself'}", Object.const_get(n).opt(:ENABLED) == !menu if has(n) }
 check "Keep Souls #{menu ? 'starts off with the menu' : 'is on by itself'}", KeepSouls.opt(:ENABLED) == !menu if has('KeepSouls')
 
 # mod, keys that open it, keys that must not, check method, scene
@@ -35,6 +35,8 @@ SCREENS = [
   ['ChestFinder',      [0x75], [0x10, 0x75],  :chestfinder_check_open, :Scene_ChestFinder],
   ['WorldMap',         [0x4E], [0x10, 0x4E],  :worldmap_check_open, :Scene_WorldMap],
   ['RouteFinder',      [0x52], [0x10, 0x52],  :routefinder_check_open, :Scene_RouteFinder],
+  ['SenAnywhere',      [0x45], [0x10, 0x45],  :senanywhere_check_open, :Scene_SenAnywhere],
+  ['ShopAnywhere',     [0x42], [0x10, 0x42],  :shopanywhere_check_open, :Scene_ShopAnywhere],
   ['ItemGiver',       [0x72],       [0x10, 0x72], :itemgiver_check_open,  :Scene_ItemGiver],
   ['SoulEditor',      [0x10, 0x7A], [0x7A],       :souleditor_check_open, :Scene_SoulEditor],
   ['BonfireTeleport', [0x7A],       [0x10, 0x7A], :bonfiretp_check_open,  :Scene_BonfireTeleport],

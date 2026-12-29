@@ -50,6 +50,9 @@ RouteFinder.origin = [2, 24, 57]
 (200..620).each { |i| $game_switches[i] = rand < 0.2 }   # some progress
 $game_variables[11] = 4
 $game_variables[38] = 60
+ShopAnywhere::SELLERS.each { |x| ShopAnywhere.log[x.name] = true }
+$game_switches[51] = $game_switches[176] = $game_self_switches[[101, 9, "A"]] = true
+SenAnywhere.meet
 [68, 69, 70, 71].each_with_index { |v, i| $game_variables[v] = i }
 ChestFinder::EVENTS.each { |m, (a, b)| (a + b).each { |e| $game_self_switches[[m, e, "A"]] = true if m < 70 && rand < 0.6 } }
 me = $game_party.members[0]
@@ -70,6 +73,7 @@ MessageBacklog.add(:choice, nil, ["I'll be careful."], "", 0)
 
 { 'mod_menu' => Scene_ModMenu, 'item_giver' => Scene_ItemGiver, 'soul_editor' => Scene_SoulEditor, 'bonfire_teleport' => Scene_BonfireTeleport,
   'quest_tracker' => Scene_QuestTracker, 'boss_tracker' => Scene_BossTracker, 'ending_tracker' => Scene_EndingTracker,
+  'shop_anywhere' => Scene_ShopAnywhere, 'shop_search' => Scene_ShopSearch, 'sen_anywhere' => Scene_SenAnywhere,
   'chest_finder' => Scene_ChestFinder, 'route_finder' => Scene_RouteFinder, 'message_backlog' => Scene_MessageBacklog, 'loadouts' => Scene_Loadouts }.each do |name, scene|
   open_scene(scene)
   save(name)

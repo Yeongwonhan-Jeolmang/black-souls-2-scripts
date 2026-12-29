@@ -210,7 +210,7 @@ module ChoiceNotes
       when 117 then return common(p[0], depth)
       when 119 then return list.index { |x| x.code == 118 && x.parameters[0] == p[0] }
       when 121 then (p[0]..p[1]).each { |id| @sw[id] = p[2] == 0 }
-      when 122 then set_variables(p)
+      when 122 then set_variables(p) unless defined?(NoSenLoss) && NoSenLoss.skip?(p, list)
       when 201 then @way_to_b = true if p[0] == 0 && p[1] == WAY_TO_B
       when 123 then @self[p[0]] = p[1] == 0
       when 125 then @gold += p[0] == 0 ? amount(p[1], p[2]) : -amount(p[1], p[2])
@@ -311,6 +311,7 @@ module ChoiceNotes
 
     def change_goods(code, item, n)
       return if item.nil?
+      return if n < 0 && defined?(SkeletonKey) && code == 126 && item.id == SkeletonKey::KEY && SkeletonKey.on?
       return if n < 0 && !$game_party.has_item?(item, true) && @goods[item] <= 0
       n = -$game_party.item_number(item) if n < 0 && -n > $game_party.item_number(item)
       @goods[item] += n
