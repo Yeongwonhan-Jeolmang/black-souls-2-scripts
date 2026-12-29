@@ -9,14 +9,16 @@
 #      ("not installed") and can't be switched or saved.
 #    - Everything is remembered in ModToggles.dat (game folder), across
 #      saves.
-#    - The mods are in groups: Cheats, Battle, Map and Tools. "All"
+#    - The mods are in groups: Cheats, Story, Battle, Map and Tools. "All"
 #      still lists every one.
 #    - The Presets page switches many mods at once: back to how they start,
 #      the plain game, or all the cheats. You can keep two of your own, and
 #      undo the last one.
 #    - "Hotkeys" turns the other mods' hotkeys on or off (F3 Item Giver,
-#      F4 Stealth Mode, F7 God Mode, F8 One-Hit Kill, F11 Bonfire Teleport,
-#      Shift+F11 Soul Editor, L Message Backlog, I Enemy Weaknesses,
+#      F4 Stealth Mode, F6 Chest Finder, F7 God Mode, F8 One-Hit Kill,
+#      F11 Bonfire Teleport, Shift+F3 Quest Tracker, Shift+F7 Ending
+#      Tracker, Shift+F8 Boss Tracker, Shift+F11 Soul Editor, N World Map,
+#      R Route Finder, L Message Backlog, I Enemy Weaknesses,
 #      T Loadouts).
 #
 #  CONTROLS
@@ -114,8 +116,9 @@ module ModMenu
   GROUPS = [
     ["Cheats", ["God Mode", "One-Hit Kill", "Stealth Mode", "Keep Souls", "Always Escape", "Infinite Flasks",
                 "Infinite Items", "Item Giver", "Soul Editor"]],
+    ["Story",  ["Quest Tracker", "Boss Tracker", "Ending Tracker", "Choice Notes", "No H-Scenes"]],
     ["Battle", ["Enemy HP Display", "Enemy Weaknesses", "Damage Preview", "Turn Order"]],
-    ["Map",    ["Bonfire Teleport"]],
+    ["Map",    ["Exit Labels", "World Map", "Route Finder", "Chest Finder", "Bonfire Teleport"]],
     ["Tools",  ["Message Backlog", "Loadouts", "Borderless Fullscreen", "Hotkeys"]],
   ]
 
@@ -179,7 +182,7 @@ module ModMenu
   # * Presets: many mods at once. They only switch mods on and off; options
   #   stay as they are, and so do these:
   #--------------------------------------------------------------------------
-  PERSONAL   = ["Borderless Fullscreen", "Hotkeys"]
+  PERSONAL   = ["No H-Scenes", "Borderless Fullscreen", "Hotkeys"]
   CHEATS     = ["God Mode", "One-Hit Kill", "Stealth Mode", "Keep Souls", "Always Escape", "Infinite Flasks",
                 "Infinite Items"]
   OWN = [:mm_preset_1, :mm_preset_2]
@@ -264,6 +267,12 @@ module ModMenu
     "Item Giver"       => [:ItemGiver,       :OPEN_KEY,   false],
     "Soul Editor"      => [:SoulEditor,      :OPEN_KEY,   true],
     "Bonfire Teleport" => [:BonfireTeleport, :OPEN_KEY,   false],
+    "Quest Tracker"    => [:QuestTracker,    :OPEN_KEY,   true],
+    "Boss Tracker"     => [:BossTracker,     :OPEN_KEY,   true],
+    "Ending Tracker"   => [:EndingTracker,   :OPEN_KEY,   true],
+    "Chest Finder"     => [:ChestFinder,     :OPEN_KEY,   false],
+    "World Map"        => [:WorldMap,        :OPEN_KEY,   false],
+    "Route Finder"     => [:RouteFinder,     :OPEN_KEY,   false],
     "Enemy Weaknesses" => [:EnemyWeakness,   :OPEN_KEY,   false],
     "Loadouts"         => [:Loadouts,        :SWAP_KEY,   false],
   }
@@ -312,6 +321,15 @@ module ModMenu
     setting_mod(l, :InfiniteItems, "Infinite Items", "Using an item doesn't use it up.") do |m| [
       bool(m, :ONE_TIME_ITEMS, "Souls and boosts too", "Also souls, stat boosts and scrolls.")] end
 
+    setting_mod(l, :ChoiceNotes, "Choice Notes", "Shows what a choice does before you pick it.") do |m| [
+      bool(m, :NO_SPOILERS, "No spoilers", "Only costs, SEN and fights."),
+      bool(m, :ENDINGS, "Endings", "Also say which ending it leads to or locks.")] end
+
+    setting_mod(l, :NoHScenes, "No H-Scenes", "Skips every H-scene. The story still goes on.") do |m| [
+      bool(m, :HIDE_CHOICES, "Remove choices", "Also remove the choices that lead to one."),
+      cycle(m, :RAPE_CHOICE, "\"Rape\" choice", "Hidden, greyed out, or off: as the game has it.",
+            { :hide => "Hidden", :grey => "Greyed out", :off => "Off" })] end
+
     setting_mod(l, :EnemyHPDisplay, "Enemy HP Display", "Shows enemy HP numbers in battle.") do |m| [
       cycle(m, :FORMAT, "Number style", "How the HP is written.",
             { :current_max => "HP / max", :current => "HP", :percent => "%" }),
@@ -347,6 +365,62 @@ module ModMenu
                      lambda { SceneManager.goto(Scene_MessageBacklog); true })
     else
       missing(l, "Message Backlog", "MessageBacklog")
+    end
+
+    setting_mod(l, :ExitLabels, "Exit Labels", "Shows where a door or path leads when you get close.") do |m| [
+      bool(m, :SAME_ZONE, "Same-zone exits", "Also label exits that stay in the same zone.")] end
+
+    if mod(:QuestTracker) && defined?(Scene_QuestTracker)
+      l << Entry.new("Quest Tracker", "Covenants, tales, and what you could lose.", nil, nil,
+                     [bool(mod(:QuestTracker), :ALERTS, "Warnings on the map",
+                           "Show a banner when you're about to lose something.")].compact,
+                     lambda { SceneManager.goto(Scene_QuestTracker); true })
+    else
+      missing(l, "Quest Tracker", "QuestTracker")
+    end
+
+    if mod(:BossTracker) && defined?(Scene_BossTracker)
+      l << Entry.new("Boss Tracker", "Every boss: where, beaten or not, HP and weaknesses.",
+                     nil, nil, [], lambda { SceneManager.goto(Scene_BossTracker); true })
+    else
+      missing(l, "Boss Tracker", "BossTracker")
+    end
+
+    if mod(:EndingTracker) && defined?(Scene_EndingTracker)
+      l << Entry.new("Ending Tracker", "What each ending needs and what you're missing.",
+                     nil, nil, [], lambda { SceneManager.goto(Scene_EndingTracker); true })
+    else
+      missing(l, "Ending Tracker", "EndingTracker")
+    end
+
+    if mod(:WorldMap) && defined?(Scene_WorldMap)
+      l << Entry.new("World Map", "The whole game on one map, with you on it.", nil, nil,
+                     [bool(mod(:WorldMap), :SHOW_ITEMS, "Chests and pickups", "Show them on the map."),
+                      bool(mod(:WorldMap), :SHOW_ENDINGS, "Ending areas (spoilers)",
+                           "Also show the areas of the endings.")].compact,
+                     lambda { SceneManager.goto(Scene_WorldMap); true })
+    else
+      missing(l, "World Map", "WorldMap")
+    end
+
+    if mod(:RouteFinder) && defined?(Scene_RouteFinder)
+      l << Entry.new("Route Finder", "Pick a place and be led there, exit by exit.", nil, nil,
+                     [bool(mod(:RouteFinder), :SHOW_ARROW, "Arrow", "The green arrow on the map."),
+                      bool(mod(:RouteFinder), :SHOW_LINE, "Line at the bottom", "Where you're going and how far it is.")].compact,
+                     lambda { SceneManager.goto(Scene_RouteFinder); true })
+    else
+      missing(l, "Route Finder", "RouteFinder")
+    end
+
+    if mod(:ChestFinder) && defined?(Scene_ChestFinder)
+      cf = mod(:ChestFinder)
+      l << Entry.new("Chest Finder", "Chests and pickups still left, zone by zone.", nil, nil,
+                     [bool(cf, :SHOW_MARKS, "Arrows on the map", "Arrows over chests and pickups."),
+                      bool(cf, :SHOW_COUNTER, "Counter", "Show how many are left on this map."),
+                      bool(cf, :SHOW_NEAREST, "Nearest one", "The counter also says how far the nearest is.")].compact,
+                     lambda { SceneManager.goto(Scene_ChestFinder); true })
+    else
+      missing(l, "Chest Finder", "ChestFinder")
     end
 
     if mod(:ItemGiver) && defined?(Scene_ItemGiver)
@@ -424,7 +498,8 @@ end
     define_method(:toggle) { modmenu_toggle if ModMenu.hotkeys? }
   end
 end
-[:ItemGiver, :SoulEditor, :BonfireTeleport, :MessageBacklog, :EnemyWeakness, :Loadouts].each do |mn|
+[:ItemGiver, :SoulEditor, :BonfireTeleport, :QuestTracker, :BossTracker, :EndingTracker, :ChestFinder,
+ :WorldMap, :RouteFinder, :MessageBacklog, :EnemyWeakness, :Loadouts].each do |mn|
   m = ModMenu.mod(mn)
   next unless m && m.respond_to?(:poll_key)
   m.singleton_class.class_eval do

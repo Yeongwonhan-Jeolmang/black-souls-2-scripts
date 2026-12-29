@@ -18,8 +18,9 @@ class << Input
   def press?(k);   false;             end
 end
 
-def save(name)
-  Snapshot.save(File.join(OUT, name + '.json'))
+# area = a map picture behind it all: [map, x, y, width, height on the screen, left, top, tiles wide, tiles high]
+def save(name, area = nil, without = [])
+  Snapshot.save(File.join(OUT, name + '.json'), area, without)
   puts name
 end
 
@@ -45,6 +46,12 @@ srand 3
 KURE::ShortMove::MOVE_LIST.first(14).each { |m| $game_switches[m[0][1]] = true }
 $game_map.setup(2)
 $game_player.moveto(24, 57)
+RouteFinder.origin = [2, 24, 57]
+(200..620).each { |i| $game_switches[i] = rand < 0.2 }   # some progress
+$game_variables[11] = 4
+$game_variables[38] = 60
+[68, 69, 70, 71].each_with_index { |v, i| $game_variables[v] = i }
+ChestFinder::EVENTS.each { |m, (a, b)| (a + b).each { |e| $game_self_switches[[m, e, "A"]] = true if m < 70 && rand < 0.6 } }
 me = $game_party.members[0]
 me.name = "Grimm"
 me.change_level(40, false)
@@ -62,7 +69,8 @@ Loadouts.save(1)
 MessageBacklog.add(:choice, nil, ["I'll be careful."], "", 0)
 
 { 'mod_menu' => Scene_ModMenu, 'item_giver' => Scene_ItemGiver, 'soul_editor' => Scene_SoulEditor, 'bonfire_teleport' => Scene_BonfireTeleport,
-  'message_backlog' => Scene_MessageBacklog, 'loadouts' => Scene_Loadouts }.each do |name, scene|
+  'quest_tracker' => Scene_QuestTracker, 'boss_tracker' => Scene_BossTracker, 'ending_tracker' => Scene_EndingTracker,
+  'chest_finder' => Scene_ChestFinder, 'route_finder' => Scene_RouteFinder, 'message_backlog' => Scene_MessageBacklog, 'loadouts' => Scene_Loadouts }.each do |name, scene|
   open_scene(scene)
   save(name)
 end
@@ -74,3 +82,23 @@ w = s.instance_variable_get(:@amount)
 w.openness = 255
 w.set_number(1_234_567)
 save('soul_editor_amount')
+
+s = open_scene(Scene_WorldMap)
+s.update until s.instance_variable_get(:@sprites).size == WorldMap.shown.size
+save('world_map')
+if Dir[File.join(GFX, 'Tilesets', '*')].any?
+  press(s, :C)
+  s.update until s.instance_variable_get(:@painter).done?
+  s.update
+  close, a = s.instance_variable_get(:@close), s.area
+  save('world_map_close', [2, close.x, close.y, close.bitmap.width * close.zoom_x, close.bitmap.height * close.zoom_y, a.left, a.top, a.width, a.height], [close])
+end
+
+$WINDOWS.clear
+$SPRITES.clear
+map_scene
+$game_map.interpreter.clear
+RouteFinder.guide = [:zone, "Sewer"]
+[RouteGuide, ExitLabelSprites, ChestMarks].each { |k| o = k.new; 20.times { o.update } }
+m = $game_map
+save('on_the_map', [2, -m.display_x * 32, -m.display_y * 32, m.width * 32, m.height * 32, 0, 0, m.width, m.height])

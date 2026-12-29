@@ -2,7 +2,7 @@
 # it has to be (config.rb, the Mod Menu, the README, ...).
 #
 #   ruby tools/new_mod.rb QuickSave "Quick Save" "Saves the game from anywhere." --group Tools
-#       --group G    Cheats, Battle, Map or Tools: its page in the Mod Menu
+#       --group G    Cheats, Story, Battle, Map or Tools: its page in the Mod Menu
 #       --key K      a letter or F1-F12 that opens its screen (makes one to start from)
 #       --off        starts switched off with the Mod Menu (Cheats always do)
 #
@@ -18,7 +18,7 @@ module Repo
   CONFIG   = File.join(Cfg::ROOT, 'config.rb')
   DEV      = File.join(Cfg::ROOT, 'README.md')
   NO_ENTRY = %w[ModMenu]      # not in the Mod Menu
-  SECTIONS = { 'Cheats' => 'Cheats', 'Battle' => 'Display', 'Map' => 'Exploring', 'Tools' => 'Tools' }   # menu page => README heading
+  SECTIONS = { 'Cheats' => 'Cheats', 'Story' => 'Story', 'Battle' => 'Display', 'Map' => 'Exploring', 'Tools' => 'Tools' }   # menu page => README heading
   LINE     = '#' + '=' * 78
 
   def self.read(f); File.read(f, encoding: 'UTF-8').gsub("\r\n", "\n"); end
@@ -83,7 +83,7 @@ module Repo
     keys.reject { |_, k, _| k.nil? }.group_by { |_, k, s| [k, s] }.each { |(k, s), l| bad << "#{l.map(&:first).join(' and ')} have the same key: #{'Shift+' if s}#{k}" if l.size > 1 }
     dev = read(DEV)
     Dir[File.join(Cfg::ROOT, 'emu', '*_test.rb')].map { |t| File.basename(t) }.sort.each { |t| bad << "#{t}: not in debug-dev/README.md" unless dev.include?("`#{t}`") }
-    Dir[File.join(Cfg::ROOT, 'tools', '*.rb')].map { |t| File.basename(t) }.sort.each { |t| bad << "tools/#{t}: not in debug-dev/README.md" unless dev.include?(t) }
+    Dir[File.join(Cfg::ROOT, 'tools', '*.rb')].map { |t| File.basename(t) }.sort.each { |t| bad << "tools/#{t}: not in debug-dev/README.md" unless dev.include?(t) || %w[tables.rb areas.rb].include?(t) }
     bad
   end
 

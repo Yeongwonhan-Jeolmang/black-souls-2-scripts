@@ -50,8 +50,18 @@ ruby integration.rb ..\..\Scripts.rvdata2     (the whole game from a built pack)
 | `battle_info_test.rb` | Damage Preview against the game's own damage for every skill, Turn Order against its gauges in 600 fights |
 | `loadouts_test.rb` | Loadouts with real key presses |
 | `battle_play_test.rb` | Whole fights in the game's own battle screen, played with keys: the damage, healing and turns the mods promise come true, and nothing covers the commands or HP bars |
-| `improvements_test.rb` | The Mod Menu's groups and presets |
+| `improvements_test.rb` | Chest Finder's nearest one (collects every chest in the game that way), Choice Notes without spoilers, the Mod Menu's groups and presets |
 | `battle_improvements_test.rb` | Healing in Damage Preview, hits before you in Turn Order, "Weak" in the skill list, turns on status icons |
+| `quest_test.rb` | Quest Tracker, with the game events that cause each loss, and where the tales are |
+| `boss_test.rb` | Boss Tracker against every boss fight in the game's maps |
+| `ending_test.rb` | Ending Tracker: all eight endings, played with the game's own events |
+| `chest_test.rb` | Chest Finder: takes nearly every chest and pickup with the game's own events |
+| `exits_test.rb` | Exit Labels: walks into every labelled exit to see where it really goes |
+| `route_test.rb` | Route Finder: every exit against the game's, the arrow and the text |
+| `route_new_game_test.rb`, `route_open_test.rb` | Whole routes from every bonfire, walked at the start of the game and with every door open |
+| `souls_route_test.rb` | Route Finder and World Map with the souls you dropped: the real death event, and walking back to souls dropped all over the game |
+| `map_test.rb` | World Map against the game's maps, and moving around in it |
+| `scenes_test.rb` | No H-Scenes with every choice in the game and every event that leads to a scene |
 | `souls_test.rb` | Keep Souls with the game's two real death events; the Soul Editor |
 | `teleport_test.rb` | All 36 bonfires against the game's own list, and the places Teleport stays closed |
 | `items_test.rb` | What the Item Giver lists and leaves out |
@@ -143,9 +153,27 @@ ruby tools/preview_battle.rb   (a fight; add a troop number for a certain one)
 python tools/preview.py        (draws them: work\preview\*.png)
 ```
 
-`preview.py` needs **Python 3** with `pip install pillow`, and the game's
-unpacked `Graphics\System` and `Fonts` folders. Pictures use the game's own
-window frame, icons and font. Enemies whose picture isn't unpacked are grey
+**The tables in the scripts.** Chest Finder, Exit Labels, Route Finder and World
+Map contain big tables made from the game's maps. To make them again, run these
+in order:
+
+```
+ruby tools/gen_chests.rb      (chests and pickups, for ChestFinder.rb)
+ruby tools/export_maps.rb     (the maps as JSON)
+ruby tools/gen_routes.rb      (what you can walk to from where)
+python tools/render_maps.py   (draws every map)
+python tools/build_world.py   (arranges them on one map; takes several minutes)
+python tools/gen_tables.py    (the tables for RouteFinder.rb and WorldMap.rb)
+python tools/build_page.py    (optional: "BLACK SOULS II world map.html")
+```
+
+`gen_chests.rb` and `gen_tables.py` only tell you what's different. Add
+`--write` to put the new tables in the scripts, then run `build_pack.rb`.
+
+The Python tools need **Python 3** with `pip install numpy pillow`, and the
+game's unpacked `Graphics` and `Fonts` folders. `build_page.py` leaves people
+and enemies out if `Graphics\Characters` isn't there. Pictures use the game's
+own window frame, icons and font. Enemies whose picture isn't unpacked are grey
 shapes, and there are no animations.
 
 Everything they make goes to the `work` folder. It holds copies of the game's

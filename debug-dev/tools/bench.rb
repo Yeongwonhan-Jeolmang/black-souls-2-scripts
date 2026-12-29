@@ -49,18 +49,26 @@ end
 srand 1
 KURE::ShortMove::MOVE_LIST.each { |m| $game_switches[m[0][1]] = true }
 
-puts "", "Every frame on the map"
+puts "", "Every frame on the map (average, on #{RouteFinder::REACH.keys.map(&:first).uniq.size} maps)"
+RouteFinder.guide = [:zone, "Mushroom Village"]
+overlays = { "Route Finder arrow" => RouteGuide.new, "Exit Labels" => ExitLabelSprites.new, "Chest Finder arrows" => ChestMarks.new }
 times = Hash.new { |h, k| h[k] = Timer.new }
 map_scene
-[1, 2, 5, 33, 66, 161].each do |map|
+RouteFinder::REACH.keys.group_by(&:first).each do |map, spots|
   $game_map.setup(map)
   $game_map.interpreter.clear
-  $game_player.moveto($game_map.width / 2, $game_map.height / 2)
-  90.times do
+  $game_player.moveto(*spots[0][1, 2])
+  RouteFinder.origin = spots[0]
+  90.times do |frame|
+    if frame % 16 == 0   # a step
+      $game_player.moveto([[$game_player.x + rand(3) - 1, 0].max, $game_map.width - 1].min, [[$game_player.y + rand(3) - 1, 0].max, $game_map.height - 1].min)
+    end
     StealthMode.instance_variable_set(:@enabled, false)
     times["(the game's own map and events)"].run { $game_map.update(false) }
     StealthMode.instance_variable_set(:@enabled, true)
     times["the same with Stealth Mode"].run { $game_map.update(false) }
+    overlays.each { |name, o| times[name].run { o.update } }
+    times["Quest Tracker warnings, twice a second"].run { QuestTracker.check_alerts } if frame % 30 == 0
     times["Hotkeys of all mods"].run { Input.update }
   end
 end
@@ -69,8 +77,10 @@ times.each { |name, t| t.show(name) }
 puts "", "Screens"
 $game_map.setup(2)
 $game_player.moveto(24, 57)
+RouteFinder.origin = [2, 24, 57]
 300.times { |i| MessageBacklog.add(:say, "Alice", ["Line #{i} of something that somebody said."] * 3, "", 0) }
-[Scene_ModMenu, Scene_ItemGiver, Scene_SoulEditor, Scene_BonfireTeleport, Scene_Loadouts, Scene_MessageBacklog].each do |scene|
+[Scene_ModMenu, Scene_ItemGiver, Scene_SoulEditor, Scene_BonfireTeleport, Scene_Loadouts, Scene_QuestTracker, Scene_BossTracker,
+ Scene_EndingTracker, Scene_ChestFinder, Scene_RouteFinder, Scene_WorldMap, Scene_MessageBacklog].each do |scene|
   map_scene
   SceneManager.call(scene)
   s = SceneManager.scene
@@ -79,7 +89,7 @@ $game_player.moveto(24, 57)
   open.run { s.start }
   60.times { idle.run { s.update } }
   60.times do |i|
-    $keys = [scene == Scene_MessageBacklog ? :UP : :DOWN]
+    $keys = [scene == Scene_WorldMap ? [:DOWN, :RIGHT, :DOWN, :UP][i % 4] : scene == Scene_MessageBacklog ? :UP : :DOWN]
     move.run { s.update }
   end
   $keys = []
@@ -87,6 +97,14 @@ $game_player.moveto(24, 57)
   open.show("#{name}: opening")
   idle.show("#{name}: first 60 frames")
   move.show("#{name}: moving the cursor")
+end
+
+if Dir[File.join(GFX, 'Tilesets', '*')].any?
+  [[2, "Lutwidge Town"], [WorldMap.areas.max_by { |_, a| a.width * a.height }[0], "the biggest area"]].each do |id, name|
+    paint, area = Timer.new, AreaPainter.new(id, WorldMap.areas[id])
+    paint.run { area.update } until area.done?
+    paint.show("WorldMap: drawing #{name}")
+  end
 end
 
 puts "", "Battles"

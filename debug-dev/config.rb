@@ -23,8 +23,10 @@ module Cfg
   SLOTS = [
     ['God Mode', 'GodMode'], ['One-Hit Kill', 'OneHitKill'], ['Stealth Mode', 'StealthMode'],
     ['Keep Souls', 'KeepSouls'], ['Always Escape', 'AlwaysEscape'], ['Infinite Flasks', 'InfiniteFlasks'],
+    ['Quest Tracker', 'QuestTracker'], ['Boss Tracker', 'BossTracker'], ['Ending Tracker', 'EndingTracker'],
+    ['Chest Finder', 'ChestFinder'], ['Exit Labels', 'ExitLabels'], ['No H-Scenes', 'NoHScenes'], ['Choice Notes', 'ChoiceNotes'],
     ['Enemy HP Display', 'EnemyHPDisplay'], ['Enemy Weaknesses', 'EnemyWeakness'], ['Turn Order', 'TurnOrder'], ['Damage Preview', 'DamagePreview'], ['Infinite Items', 'InfiniteItems'],
-    ['Message Backlog', 'MessageBacklog'], ['Borderless Fullscreen', 'BorderlessFullscreen'],
+    ['World Map', 'WorldMap'], ['Route Finder', 'RouteFinder'], ['Message Backlog', 'MessageBacklog'], ['Borderless Fullscreen', 'BorderlessFullscreen'],
     ['Item Giver', 'ItemGiver'], ['Soul Editor', 'SoulEditor'], ['Bonfire Teleport', 'BonfireTeleport'],
     ['Loadouts', 'Loadouts'],
     ['Mod Menu', 'ModMenu'],

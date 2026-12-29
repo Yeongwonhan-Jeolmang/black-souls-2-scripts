@@ -1,8 +1,8 @@
 # black-souls-2-scripts
 
-Ruby (RGSS3) scripts for **BLACK SOULS II** that make the game easier or completely effortless: God Mode, One-Hit Kill, enemies that never chase you, escapes that never fail, keeping your souls when you die, endless flasks and items, enemy HP numbers and weaknesses, damage previews, turn order, a message backlog, gear loadouts, an item giver, a soul editor, and resting and bonfire travel from anywhere.
+Ruby (RGSS3) scripts for **BLACK SOULS II** that make the game easier or completely effortless: God Mode, One-Hit Kill, enemies that never chase you, escapes that never fail, keeping your souls when you die, endless flasks and items, a world map, an arrow that leads you anywhere, labels on every exit, arrows over missed chests, trackers for quests, bosses and endings, notes on what a choice does, enemy HP numbers and weaknesses, damage previews, turn order, a message backlog, gear loadouts, an item giver, a soul editor, and resting and bonfire travel from anywhere.
 
-- **18 scripts**, each works **on its own** in any combination.
+- **27 scripts**, each works **on its own** in any combination.
 - An optional **Mod Menu** (press **M**) to switch every mod and its options in-game.
 - **Hotkeys** that work with or without the menu.
 
@@ -70,11 +70,14 @@ Mod settings are saved in `ModToggles.dat` in the game folder; delete it to rese
 
 | Key | Without Shift | With Shift |
 |---|---|---|
-| **F3** | Item Giver | — |
+| **F3** | Item Giver | Quest Tracker |
 | **F4** | Stealth Mode on/off | — |
-| **F7** | God Mode on/off | — |
-| **F8** | One-Hit Kill on/off | — |
+| **F6** | Chest Finder | — |
+| **F7** | God Mode on/off | Ending Tracker |
+| **F8** | One-Hit Kill on/off | Boss Tracker |
 | **F11** | Bonfire Teleport | Soul Editor |
+| **N** | World Map | — |
+| **R** | Route Finder | — |
 | **L** | Message Backlog | — |
 | **T** | Loadouts: next set | Loadouts: list |
 | **I** | Enemy Weaknesses (in battle) | — |
@@ -96,7 +99,7 @@ Mod settings are saved in `ModToggles.dat` in the game folder; delete it to rese
 |---|---|
 | Enter | Switch the selected mod on/off, or open a tool |
 | → or Shift | Open that mod's options (mods marked **›**) |
-| Q / W (or Page Up / Page Down) | Other group: All, Cheats, Battle, Map, Tools, Presets |
+| Q / W (or Page Up / Page Down) | Other group: All, Cheats, Story, Battle, Map, Tools, Presets |
 | Esc | Back / close |
 
 **Presets** switch many mods at once:
@@ -109,7 +112,7 @@ Mod settings are saved in `ModToggles.dat` in the game folder; delete it to rese
 | My preset 1 and 2 | Your own: Enter saves what's on now, and later brings it back. → to save over it or empty it |
 | Undo | Back to how it was before the last preset |
 
-They leave options, Borderless Fullscreen and the hotkeys as they are.
+They leave options, No H-Scenes, Borderless Fullscreen and the hotkeys as they are.
 
 - A mod whose script is missing shows greyed out as **not installed**, and selecting it does nothing.
 - Settings are saved in `ModToggles.dat`, so they're the same in every save file and survive restarts.
@@ -130,11 +133,25 @@ They leave options, Borderless Fullscreen and the hotkeys as they are.
 | [Infinite Flasks](scripts/InfiniteFlasks.rb) | Herb Flasks and Herb Flasks (M) never run out, up to the number a bonfire gives you. | Only refill after battle: flasks are used up as normal, but you get them all back after each battle |
 | [Infinite Items](scripts/InfiniteItems.rb) | Using an item doesn't use it up: herbs, bombs, resins, Homeward Bonedust and so on. Items the story takes from you, or that you sell or trade, still go. So do the souls that ask how many you want to use, like the Green Soul. | Souls and boosts too: also the other souls, permanent stat boosts and scrolls (off by default, because one soul would then be endless souls) |
 
+### Story
+
+| Script | What it does | Menu options |
+|---|---|---|
+| [Quest Tracker](scripts/QuestTracker.rb) · Shift+F3 | Your SEN, deaths and how far the story is, plus warnings about things you're about to lose for good and how to avoid it. A banner on the map tells you when one turns urgent. Also lists your covenants and what the next level costs, where to find each of the 31 tales for the Fairy Tale Archive, and the talks you can only have at 0 SEN. Contains spoilers. | Warnings on the map |
+| [Boss Tracker](scripts/BossTracker.rb) · Shift+F8 | A checklist of every boss, the Nightmare Spirits and people you can fight included: where, beaten or not, HP at your difficulty, weaknesses, resistances and sure drops. The Chaos Dungeon's bosses aren't in it. Contains spoilers. | — |
+| [Ending Tracker](scripts/EndingTracker.rb) · Shift+F7 | All eight endings, A to H: what each needs, what you're missing, and whether you've locked yourself out. Contains spoilers. | — |
+| [Choice Notes](scripts/ChoiceNotes.rb) | Shows what the choice under the cursor does before you pick it: SEN, souls and items, covenants, someone who's lost, fights, and endings it leads to or locks you out of. Read from the game's own events and your save, up to the next choice. Choices that lead to an H-scene have no note. Contains spoilers. | Endings · No spoilers (only costs, SEN and fights) |
+| [No H-Scenes](scripts/NoHScenes.rb) | Skips every H-scene and removes the choices that lead to one. Works on any save, whatever you answered when you made your character. No ending is lost: a few choices that also move the story on stay under another name, like "Stay with her" for ending A. The "Rape" choice has its own setting: hidden completely, greyed out so it can't be picked, or off, which leaves it as the game has it (the scene is still skipped). Your save isn't changed. | Remove choices · "Rape" choice: Hidden / Greyed out / Off |
+
 ### Exploring
 
 | Script | What it does | Menu options |
 |---|---|---|
 | [Stealth Mode](scripts/StealthMode.rb) · F4 | Enemies on the map never notice you, run at you or follow you, the invading spirits included, and they can't start a fight by moving into you. Walking into one yourself still starts the fight. No step limit. Bosses and scripted ambushes aren't affected, and people who react to Unseen Pepper still want the real item. | No enemy bumps · See-through look · On/off banner |
+| [Chest Finder](scripts/ChestFinder.rb) · F6 | Bouncing arrows over every unopened chest (gold) and every glowing pickup and unsearched corpse (blue) on the map you're in, and a counter of how many are left with the distance to the nearest. F6 opens a list of every zone and what's still there. With Route Finder installed, press Enter on "Nearest one I'm missing" and it leads you there, or press Enter on a zone for the nearest one in that zone. In the Chaos Dungeon it covers the floor you're on, with a red arrow over a chest that has turned into a Mimic. | Arrows on the map · Counter · Nearest one |
+| [World Map](scripts/WorldMap.rb) · N | The whole game on one map, with a marker where you are, every exit, and the chests and pickups you still need; the ones you've taken are ticked off. Press Enter on an area to see it up close, drawn from your game's own graphics, and Enter there to have the Route Finder lead you to it. The areas of the endings stay hidden until you're in one. The Chaos Dungeon's floors aren't on it. | Chests and pickups · Ending areas (spoilers) |
+| [Route Finder](scripts/RouteFinder.rb) · R | Pick a zone, bonfire or boss and a green arrow leads you there, exit by exit. It knows which doors are open in your save, and the elevators, bridges and rings you need; if the way is closed it says where and what's missing. The arrow points straight at the next exit, so you still find your own way around walls. Places you can only leave by bonfire tell you which one to warp to. After you die, it can lead you back to your souls. | Arrow · Line at the bottom |
+| [Exit Labels](scripts/ExitLabels.rb) | A label shows where a door, path or map edge leads when you get close: "To Lutwidge Town". It follows the story, so an exit that changes gets the right name. Warps you choose from a menu have no label. | Same-zone exits: also label exits that stay in the same zone |
 
 ### Display
 
@@ -177,7 +194,7 @@ module OneHitKill
 ```
 
 - `START_ENABLED` is whether God Mode, One-Hit Kill or Stealth Mode is on the very first time; after that your last choice is kept.
-- `ENABLED = false` turns Enemy HP Display, Enemy Weaknesses, Damage Preview, Turn Order, Infinite Items, Keep Souls, Always Escape or Infinite Flasks off without removing it.
+- `ENABLED = false` turns No H-Scenes, Choice Notes, Exit Labels, Enemy HP Display, Enemy Weaknesses, Damage Preview, Turn Order, Infinite Items, Keep Souls, Always Escape or Infinite Flasks off without removing it.
 - Hotkeys are set by `TOGGLE_KEY` (`:F7`, `:F8`, or a Windows virtual-key code for Stealth Mode), `OPEN_KEY` or `SWAP_KEY` (Windows virtual-key codes).
 - When the Mod Menu is installed, anything changed in the menu takes priority over these values.
 

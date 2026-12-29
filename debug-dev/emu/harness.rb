@@ -89,6 +89,9 @@ def run_event(frames = 20_000)
   false
 end
 
+# Screen noise needs the map's own sprites, which aren't here.
+class Game_Temp; def start_noise; end; def end_noise; end; end
+
 # Runs one event by itself, picking the given answer in every choice, until
 # it ends or the block says stop. Also moves the event along and ends the
 # balloons and animations it waits for, as the engine would.
@@ -101,6 +104,7 @@ def play_event(list, id, answer = 0, frames = 5000)
     $game_message.choice_proc.call(answer) if $game_message.choice?
     $game_message.clear
     ([$game_map.events[id], $game_player] + $game_map.events.values.select(&:move_route_forcing)).compact.uniq.each { |c| c.balloon_id = c.animation_id = 0; c.update }
+    $game_map.events.each_value { |e| e.balloon_id = e.animation_id = 0 }
     return true if (block_given? && yield) || !it.running?
   end
   false
