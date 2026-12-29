@@ -64,8 +64,8 @@ RouteFinder.guide = nil
 
 # Trackers
 { Scene_BossTracker => :@bosses, Scene_QuestTracker => :@rows }.each do |klass, list|
-  s = show(klass); w = win(s, :@list_window); first = win(w, list); key(:DOWN, :C, :RIGHT)
-  check "#{klass}: Right turns the page, also after Enter", win(w, list) != first && w.index == 0
+  s = show(klass); w = win(s, :@list_window); first = win(w, list); key(:DOWN, :RIGHT)
+  check "#{klass}: Right turns the page", win(w, list) != first && w.index == 0
   key(:DOWN); check "  Down moves", w.index == 1
   key(:B); check "  Esc closes it", on_map?
 end

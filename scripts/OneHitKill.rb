@@ -51,6 +51,19 @@ module OneHitKill
     false
   end
 
+  # The key is one of RPG Maker's (:F7) or a Windows key code (0x48 = H).
+  def self.key_pressed?
+    key = TOGGLE_KEY
+    return Input.trigger?(key) if key.is_a?(Symbol)
+    @foreground ||= Win32API.new('user32', 'GetForegroundWindow', '', 'i')
+    @window     ||= Win32API.new('user32', 'FindWindowA', 'pp', 'i').call('RGSS Player', 0)
+    down = (SHIFT_STATE.call(key) & 0x8000) != 0 && (@window == 0 || @foreground.call == @window)
+    was, @key_down = @key_down, down
+    down && !was
+  rescue
+    false
+  end
+
   #--------------------------------------------------------------------------
   # * On/off state (saved in ModToggles.dat)
   #--------------------------------------------------------------------------
@@ -196,7 +209,7 @@ class << Input
   alias onehitkill_input_update update
   def update
     onehitkill_input_update
-    OneHitKill.toggle if trigger?(OneHitKill::TOGGLE_KEY) && !OneHitKill.shift_held?   # Shift+key belongs to another mod
+    OneHitKill.toggle if OneHitKill.key_pressed? && !OneHitKill.shift_held?   # Shift+key belongs to another mod
   end
 end
 

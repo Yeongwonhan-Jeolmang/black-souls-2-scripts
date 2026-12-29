@@ -72,6 +72,16 @@ module BossTracker
     ["People", :people], ["Winter", :winter], ["Endings", :final],
   ]
 
+  # What the Route Finder mod can lead you to for a boss: the boss itself, or
+  # the zone it's in. nil without the mod, or when it isn't on its map.
+  def self.route_target(boss)
+    return nil unless boss && defined?(RouteFinder)
+    i = RouteFinder::BOSSES.index { |b| b[0] == boss.name }
+    return [:b, i] if i
+    zone = RouteFinder::ZONES.map { |n, _| n }.select { |n| boss.where.include?(n) }.min_by { |n| [boss.where.index(n), -n.size] }
+    zone && [:zone, zone]
+  end
+
   BOSSES = {
     :story => [
       b("Headhunting Beast", "Beheading Information Desk, Rabbit Hole", [[:sw, 56]], [185], [184]),
@@ -377,6 +387,7 @@ class Window_BossSummary < Window_Base
     change_color(normal_color)
     draw_text(0, 0, contents_width, line_height, "Beaten #{beaten} / #{total}")
     change_color(system_color)
+    draw_text(0, 0, contents_width - 30, line_height, "Enter: lead me there", 1) if defined?(RouteFinder)
     draw_text(0, 0, contents_width, line_height, hiding ? "Shift: show beaten" : "Shift: hide beaten", 2)
     change_color(normal_color)
   end
@@ -457,6 +468,7 @@ class Window_BossList < Window_Selectable
   end
 
   def item_max; @bosses ? @bosses.size : 0; end
+  def boss;     @bosses[index];             end
 
   def draw_item(index)
     boss  = @bosses[index]
@@ -497,9 +509,21 @@ class Scene_BossTracker < Scene_MenuBase
     @list_window.viewport = @viewport
     @list_window.help_window = @details_window
     @list_window.set_handler(:cancel, method(:return_scene))
+    @list_window.set_handler(:ok,     method(:lead_there)) if defined?(RouteFinder)
     @hiding = false
     show
     @list_window.activate
+  end
+
+  def lead_there
+    target = BossTracker.route_target(@list_window.boss)
+    if target
+      RouteFinder.guide = target
+      SceneManager.goto(Scene_Map)
+    else
+      Sound.play_buzzer
+      @list_window.activate
+    end
   end
 
   def show

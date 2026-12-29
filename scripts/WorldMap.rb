@@ -1544,7 +1544,7 @@ class AreaPainter
   WATERFALL = %w[20102111 00100111 20302131 00300131]
 
   SLOTS = 32          # composed tiles per row in the store
-  TIME  = 0.008       # seconds of drawing per frame
+  TIME  = 0.005       # seconds of drawing per frame
 
   def initialize(id, area)
     @area  = area
@@ -1576,7 +1576,7 @@ class AreaPainter
       draw(@col, @row)
       @col += 1
       @col, @row = 0, @row + 1 if @col == @area.width
-      break if @col % 8 == 0 && Time.now - start > TIME
+      break if @col % 2 == 0 && Time.now - start > TIME
     end
   end
 
@@ -1706,7 +1706,7 @@ class Scene_WorldMap < Scene_MenuBase
   BAR   = 28                        # height of the lines at the top and bottom
   ZOOMS = [0.52, 1.1, 2.0, 3.4]     # pixels per world unit
   AREA_ZOOMS = [8, 16, 32]          # pixels per tile in the close-up
-  PICTURE_TIME = 0.008              # seconds of making small pictures per frame
+  PICTURE_TIME = 0.005              # seconds of making small pictures per frame
   LINE  = 16                        # length of the strip lines are made of
 
   def start

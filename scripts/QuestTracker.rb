@@ -323,6 +323,19 @@ module QuestTracker
 
   def self.forget_alerts; @known = nil; end
 
+  # What the Route Finder mod can lead you to for row i of a tab, or nil.
+  def self.route_target(tab, i)
+    return nil unless defined?(RouteFinder)
+    if tab == :tales
+      n = RouteFinder::TALES.index { |t| t.item == TALES[i].item }
+      return n && [:open, :carried].include?(tale_state(TALES[i])) ? [:tale, n] : nil
+    end
+    talk = tab == :talks && i >= 2 ? TALKS[i - 2] : nil   # the first two rows are the counts
+    return nil unless talk && talk_state(talk) == :open
+    zone = RouteFinder::ZONES.find { |_, maps| maps.include?(talk.map) }
+    zone && [:zone, zone[0]]
+  end
+
   #--------------------------------------------------------------------------
   # * Hotkey (only while the game window is focused)
   #--------------------------------------------------------------------------
@@ -451,7 +464,10 @@ class Window_QuestList < Window_Selectable
 
   def update_help
     row = @rows[index]
-    @help_window.set_text(row ? row[3] : "")
+    lead = QuestTracker.route_target(@tab, index) ? "\nEnter: lead me there" : ""
+    text = row ? row[3] : ""
+    text += "\n" if !lead.empty? && !text.include?("\n")
+    @help_window.set_text(text + lead)
   end
 
   # Left/Right belong to the tabs above.
@@ -469,7 +485,7 @@ class Scene_QuestTracker < Scene_MenuBase
     @summary_window.viewport = @viewport
     @tabs_window = Window_QuestTabs.new(0, @summary_window.height)
     @tabs_window.viewport = @viewport
-    @help_window = Window_Help.new
+    @help_window = Window_Help.new(defined?(RouteFinder) ? 3 : 2)
     @help_window.viewport = @viewport
     @help_window.y = Graphics.height - @help_window.height
     y = @tabs_window.y + @tabs_window.height
@@ -477,12 +493,25 @@ class Scene_QuestTracker < Scene_MenuBase
     @list_window.viewport = @viewport
     @list_window.help_window = @help_window
     @list_window.set_handler(:cancel, method(:return_scene))
+    @list_window.set_handler(:ok,     method(:lead_there)) if defined?(RouteFinder)
     @list_window.tab = @tabs_window.current_symbol
     @list_window.activate
   end
 
+  def lead_there
+    target = QuestTracker.route_target(@list_window.tab, @list_window.index)
+    if target
+      RouteFinder.guide = target
+      SceneManager.goto(Scene_Map)
+    else
+      Sound.play_buzzer
+      @list_window.activate
+    end
+  end
+
   def update
     super
+    return if scene_changing?
     @list_window.tab = @tabs_window.current_symbol
   end
 end

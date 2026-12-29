@@ -101,8 +101,10 @@ w.item_max.times { |i| w.select(i); s.update; tight("Shop search, #{w.item.name}
 end
 $game_variables[38] = 100; $game_party.gain_gold(99_999_999)
 here = $game_map.map_id
-[2, 12, 31, 37, 62, 140, 156].each { |m| $game_map.setup(m); s = open_scene(Scene_SenLens); w = s.instance_variable_get(:@list_window); tight("SEN Lens on map #{m}, #{w.item_max} rows") }
+[2, 12, 31, 37, 62, 140, 156].each { |m| $game_map.setup(m); s = open_scene(Scene_SenLens); w = s.instance_variable_get(:@list_window); tight("SEN Lens on map #{m}, #{w.item_max} rows"); next unless s.instance_variable_get(:@zone); s.show(true); tight("  its area, looking"); 40.times { s.update }; tight("  its area") }
 $game_map.setup(here)
+s = open_scene(Scene_QuestTracker); [2, 3].each { |t| s.instance_variable_get(:@tabs_window).select(t); s.update; w = s.instance_variable_get(:@list_window); w.item_max.times { |i| w.select(i); s.update; tight("Quest Tracker with Route Finder, tab #{t} line #{i + 1}") } }
+s = open_scene(Scene_BossTracker); tight("Boss Tracker with Route Finder")
 s = open_scene(Scene_RouteFinder); s.instance_variable_get(:@pages_window).select_symbol(:tale); s.show; w = s.instance_variable_get(:@list_window)
 w.item_max.times { |i| w.select(i); s.update; tight("Route Finder, tale #{i + 1}") }
 hero = $game_party.leader; $game_variables[14] = hero.id; before = [hero.level, hero.exp]

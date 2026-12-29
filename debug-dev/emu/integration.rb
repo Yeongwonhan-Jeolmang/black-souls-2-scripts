@@ -33,6 +33,7 @@ check "God Mode's on/off survives other settings being saved", load_data('ModTog
 GodMode.set(true)
 
 by['God Mode'].options.each do |o|
+  next if o.kind == :key
   was = o.get.call; o.set.call(!was)
   check "God Mode option '#{o.label}' switches", o.get.call == !was
   o.set.call(was)
@@ -45,7 +46,7 @@ by['Item Giver'].options[0].set.call(false)
 SceneManager.instance_variable_set(:@scene, sc = Scene_ModMenu.new); sc.start
 list = sc.instance_variable_get(:@list); opts = sc.instance_variable_get(:@options)
 list.select(0); sc.on_options; 8.times { opts.update }
-check "options window opens for God Mode", opts.active && opts.item_max == 4
+check "options window opens for God Mode", opts.active && opts.item_max == 5
 was = GodMode.opt(:BLOCK_MP_DAMAGE); opts.select(0); sc.on_option
 check "an option switches from the window", GodMode.opt(:BLOCK_MP_DAMAGE) == !was
 sc.on_option

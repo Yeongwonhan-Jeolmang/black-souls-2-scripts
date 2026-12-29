@@ -22,6 +22,9 @@
 #      E SEN Anywhere, B Shop Anywhere, U Level Up Anywhere,
 #      G SEN Lens, T Loadouts).
 #
+#    - A mod's options also have its hotkey: press Enter on it, then the new
+#      key. Mods that need Shift keep needing it.
+#
 #  CONTROLS
 #      Enter       switch the selected mod on/off (or open it, for tools)
 #      → / Shift   open that mod's options (mods marked "›")
@@ -289,6 +292,83 @@ module ModMenu
     "Loadouts"         => [:Loadouts,        :SWAP_KEY,   false],
   }
 
+  #--------------------------------------------------------------------------
+  # * Other keys for the mods. Kept as { mod => key code }, and put into the
+  #   mod's own setting, which is where it reads its key from.
+  #--------------------------------------------------------------------------
+  # What you can pick: letters, digits and F keys the game doesn't use itself.
+  # M is this menu's, F5 is Borderless Fullscreen's.
+  TAKEN_KEYS = "ZXASDQWM".unpack("C*") + [0x70, 0x71, 0x74, 0x78, 0x7B]     # F1, F2, F5, F9, F12
+  FREE_KEYS  = ((0x41..0x5A).to_a + (0x30..0x39).to_a + (0x70..0x7B).to_a) - TAKEN_KEYS
+
+  def self.own_keys
+    k = ModSettings.get(:mm_keys)
+    k.is_a?(Hash) ? k : {}
+  end
+
+  # The key a mod has now, as a Windows key code.
+  def self.key_code(name, const)
+    k = mod(name).const_get(const)
+    k.is_a?(Symbol) ? 0x6F + k.to_s[/\d+/].to_i : k
+  end
+
+  def self.put_key(name, const, key)
+    m = mod(name)
+    m.send(:remove_const, const)
+    m.const_set(const, key)
+  end
+
+  # When the game starts: the keys you've picked before.
+  def self.load_keys
+    @first_keys = {}
+    HOTKEYS.each_value do |name, const, _|
+      next unless mod(name) && mod(name).const_defined?(const)
+      @first_keys[name] = mod(name).const_get(const)
+      put_key(name, const, own_keys[name]) if FREE_KEYS.include?(own_keys[name])
+    end
+  end
+
+  # Gives label's mod this key, or its first one with nil. Returns what
+  # happened, as text.
+  def self.change_key(label, key)
+    name, const, shift = HOTKEYS[label]
+    code = key || begin
+      k = @first_keys[name]
+      k.is_a?(Symbol) ? 0x6F + k.to_s[/\d+/].to_i : k
+    end
+    other = HOTKEYS.find do |l, (n, c, s)|
+      # Loadouts uses its key with Shift too.
+      l != label && mod(n) && mod(n).const_defined?(c) && key_code(n, c) == code && (s == shift || n == :Loadouts || name == :Loadouts)
+    end
+    text = (shift ? "Shift+" : "") + key_name(code)
+    return "#{text} is already #{other[0]}'s key." if other
+    keys = own_keys.dup
+    key ? keys[name] = key : keys.delete(name)
+    ModSettings.set(:mm_keys, keys)
+    put_key(name, const, key || @first_keys[name])
+    "#{label}: #{text}"
+  end
+
+  def self.reset_keys
+    HOTKEYS.each_value { |name, const, _| put_key(name, const, @first_keys[name]) if @first_keys[name] }
+    ModSettings.set(:mm_keys, {})
+    "All hotkeys are back to how they came."
+  end
+
+  # The option on a mod's page. The menu asks for the key.
+  def self.key_option(label)
+    Option.new("Hotkey", "Enter, then press the new key.", :key, lambda { hotkey_text(label) }, lambda { |key| change_key(label, key) })
+  end
+
+  # While you're picking one, no hotkey does anything.
+  class << self; attr_accessor :picking; end
+
+  # The key that's held now, or nil. Also Esc and Backspace.
+  def self.held_key
+    return nil unless GAME_HWND == 0 || GetForegroundWindow.call == GAME_HWND
+    (FREE_KEYS + TAKEN_KEYS + [0x1B, 0x08, 0x0D, 0x20]).find { |k| (GetAsyncKeyState.call(k) & 0x8000) != 0 }
+  end
+
   # A key as text: F1-F12, A-Z, 0-9, or the symbol's name (:F7).
   def self.key_name(k)
     return k.to_s if k.is_a?(Symbol)
@@ -387,7 +467,8 @@ module ModMenu
       bool(m, :SHARP, "Sharp pixels", "Even pixels. Off: bigger, but rough letters.")] end
 
     l << Entry.new("Hotkeys", "Keep the mods' hotkeys working (F keys and letters).",
-                   lambda { ModMenu.hotkeys? }, lambda { |v| ModMenu.hotkeys = v }, [], nil)
+                   lambda { ModMenu.hotkeys? }, lambda { |v| ModMenu.hotkeys = v },
+                   [Option.new("All hotkeys as they came", "Forgets the keys you've picked.", :do, nil, lambda { reset_keys })], nil)
 
     if mod(:MessageBacklog) && defined?(Scene_MessageBacklog)
       ml = mod(:MessageBacklog)
@@ -502,7 +583,7 @@ module ModMenu
     setting_mod(l, :DungeonHelper, "Chaos Dungeon Helper", "Floor, depth, who's there and the way on.") do |m| [
       cycle(m, :DEPTH, "Depth", "Can the dungeon get harder as you go down?",
             { :normal => "As the game", :never => "Never rises", :always => "Always rises" }),
-      bool(m, :SHOW_HERE, "Who's on this floor", "The merchant, books, Mimics and others."),
+      bool(m, :SHOW_HERE, "Who's on this floor", "The merchant, books, Mimics and chests."),
       bool(m, :SHOW_WAY, "Way to the door", "First to the lever, then to the door.")] end
 
     setting_mod(l, :MansionClock, "Mansion Clock", "Time and rooms with something new, Liddell house.") do |m| [
@@ -540,7 +621,10 @@ module ModMenu
       missing(l, "Loadouts", "Loadouts")
     end
 
-    l.each { |e| e.key = hotkey_text(e.label) if e.available? }
+    l.each do |e|
+      next unless e.available? && (e.key = hotkey_text(e.label))
+      e.options = (e.options || []) + [key_option(e.label)]
+    end
     l
   end
 
@@ -580,7 +664,7 @@ end
   next unless m && m.respond_to?(:toggle)
   m.singleton_class.class_eval do
     alias_method :modmenu_toggle, :toggle
-    define_method(:toggle) { modmenu_toggle if ModMenu.hotkeys? }
+    define_method(:toggle) { modmenu_toggle if ModMenu.hotkeys? && !ModMenu.picking }
   end
 end
 [:ItemGiver, :SoulEditor, :BonfireTeleport, :QuestTracker, :BossTracker, :EndingTracker, :ChestFinder,
@@ -590,9 +674,11 @@ end
   next unless m && m.respond_to?(:poll_key)
   m.singleton_class.class_eval do
     alias_method :modmenu_poll_key, :poll_key
-    define_method(:poll_key) { modmenu_poll_key if ModMenu.hotkeys? }
+    define_method(:poll_key) { modmenu_poll_key if ModMenu.hotkeys? && !ModMenu.picking }
   end
 end
+
+ModMenu.load_keys
 
 #==============================================================================
 # ** Shared drawing for both lists
@@ -602,7 +688,10 @@ module ModMenuDraw
   OFF_COLOR = Color.new(170, 170, 170)
 
   def draw_state(rect, value, kind = :bool, values = nil, suffix = "")
-    if kind == :cycle
+    if kind == :key
+      change_color(system_color)
+      draw_text(rect, value.to_s + suffix, 2)
+    elsif kind == :cycle
       change_color(system_color)
       draw_text(rect, (values[value] || value.to_s) + suffix, 2)
     else
@@ -820,6 +909,7 @@ class Scene_ModMenu < Scene_MenuBase
 
   def terminate
     super
+    ModMenu.picking = nil
     @title.dispose
     @pages.dispose
   end
@@ -883,8 +973,11 @@ class Scene_ModMenu < Scene_MenuBase
     o = @options.option
     if o.kind == :do
       text = o.set.call
+      @all.each { |e| e.key = ModMenu.hotkey_text(e.label) if e.key }
       on_options_close
       return renew(text)
+    elsif o.kind == :key
+      return pick_key(o)
     elsif o.kind == :cycle
       keys = o.values.keys
       cur = o.get.call
@@ -895,6 +988,42 @@ class Scene_ModMenu < Scene_MenuBase
     $game_map.need_refresh = true if $game_map
     @options.redraw_current_item
     @options.activate
+  end
+
+  # Wait until Enter is let go, take the next key, and wait until that one
+  # is let go too, so it doesn't do anything yet.
+  def pick_key(option)
+    ModMenu.picking = :let_go
+    @key_option = option
+    @options.deactivate
+    @help_window.set_text("Press a key.  Esc: cancel   Backspace: first key")
+  end
+
+  def update
+    super
+    return unless ModMenu.picking
+    key = ModMenu.held_key
+    case ModMenu.picking
+    when :let_go then ModMenu.picking = :press unless key
+    when :press
+      return unless key
+      text = @options.option.help
+      if key == 0x08 || ModMenu::FREE_KEYS.include?(key)
+        text = @key_option.set.call(key == 0x08 ? nil : key)
+        text =~ /already/ ? Sound.play_buzzer : Sound.play_ok
+      elsif key != 0x1B
+        text = "The game uses that key itself."
+        Sound.play_buzzer
+      end
+      ModMenu.picking = :done
+      @options.redraw_current_item
+      @list.entry.key = ModMenu.hotkey_text(@list.entry.label)
+      @help_window.set_text(text)
+    when :done
+      return if key
+      ModMenu.picking = nil
+      @options.activate
+    end
   end
 
   def on_options_close

@@ -60,6 +60,7 @@ ruby integration.rb ..\..\Scripts.rvdata2     (the whole game from a built pack)
 | `route_test.rb` | Route Finder: every exit against the game's, the arrow and the text |
 | `route_new_game_test.rb`, `route_open_test.rb` | Whole routes from every bonfire, walked at the start of the game and with every door open |
 | `danger_test.rb` | Safe Falls and Trap Warnings with every deadly drop, pendulum and trap in the game; Free Skills and No Cooldowns with every skill; Level Up Anywhere against the game's own level up |
+| `together_test.rb` | Picking hotkeys in the Mod Menu and every mod answering to its new key; Enter in the trackers; SEN Lens for the whole area; the backlog built in parts; many routes in one search |
 | `guide_mods_test.rb` | Covenant Guard at every choice in the game, SEN Lens on every map, Chaos Dungeon Helper with the dungeon's own roll and floors, Mansion Clock with the house's own events, Route Finder's tales |
 | `story_mods_test.rb` | Kill Confirm at every "Kill" in the game, No SEN Loss with every event that lowers SEN, Keep Everything with the real New Game Plus event, Free Upgrades with every recipe, Skeleton Key with every key door |
 | `helper_mods_test.rb` | SEN Anywhere, and Shop Anywhere against the shops you get by really talking to every seller |

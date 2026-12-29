@@ -189,7 +189,7 @@ class Window_MessageBacklog < Window_Base
     self.back_opacity = 245
     @rows = []
     @top = 0
-    build
+    start_build
     scroll_to_end
   end
 
@@ -207,8 +207,42 @@ class Window_MessageBacklog < Window_Base
 
   # Every entry wrapped to the window width: [color, x, text, face]
   # (face = [file, index] on the first row of an entry that has one)
-  def build
-    @rows = []
+  #
+  # Only the newest messages are done when it opens. The older ones follow a
+  # few at a time while it's open, so it opens at once however many there are.
+  AT_ONCE  = 25
+  A_FRAME  = 12
+
+  def start_build
+    @cache = {}
+    @todo  = MessageBacklog.log.size
+    build_older(AT_ONCE)
+    @rows.pop if @rows.last && @rows.last[0] == :sep
+  end
+
+  def built?; @todo == 0; end
+
+  # n more messages above the ones that are there. A choice is laid out by
+  # the message before it, so a part never starts with one.
+  def build_older(n)
+    from = [@todo - n, 0].max
+    from -= 1 while from > 0 && MessageBacklog.log[from][0] == :choice
+    rows = rows_for(MessageBacklog.log[from...@todo])
+    @rows = rows + @rows
+    @top += rows.size
+    @todo = from
+    MessageBacklog.wrap_cache = @cache if built?
+  end
+
+  def update
+    super
+    return if built?
+    build_older(A_FRAME)
+    refresh      # the scroll bar
+  end
+
+  def rows_for(entries)
+    newer, @rows = @rows, []
     contents.font.size = 18
     w = contents_width - 8
     faces = MessageBacklog.opt(:SHOW_FACES)
@@ -216,8 +250,8 @@ class Window_MessageBacklog < Window_Base
     # Wrapping is the slow part (it measures every word), so each message's
     # rows are kept between openings and only new messages are measured.
     old_cache = MessageBacklog.wrap_cache
-    cache = {}
-    MessageBacklog.log.each do |entry|
+    cache = @cache
+    entries.each do |entry|
       kind, speaker, lines, face, index = entry
       key = [entry, faces, contents_width, last_x]
       # a choice sits under the conversation it answered, in its text column
@@ -247,8 +281,8 @@ class Window_MessageBacklog < Window_Base
       @rows << [:sep, 0, ""]
       cache[key] = [@rows[start_all..-1].map { |r| r.dup }, last_x]
     end
-    MessageBacklog.wrap_cache = cache
-    @rows.pop if @rows.last && @rows.last[0] == :sep
+    done, @rows = @rows, newer
+    done
   end
 
   # The face file from the game's Faces folder, or nil if it can't be loaded.
@@ -331,7 +365,7 @@ class Window_MessageBacklog < Window_Base
     contents.font.size = 15
     change_color(GRAY)
     count = MessageBacklog.log.size
-    draw_text(0, 0, contents_width, LH, "#{count} message#{count == 1 ? '' : 's'}   ↑↓ scroll   Q/W page   L/Esc close", 2)
+    draw_text(0, 0, contents_width, LH, "#{count} message#{count == 1 ? '' : 's'}   ↑↓ scroll   Q/W page   Esc close", 2)
     contents.font.size = 18
     if @rows.empty?
       change_color(GRAY)

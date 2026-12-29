@@ -843,7 +843,8 @@ class ChestMarks
   # * Counter
   #--------------------------------------------------------------------------
   def update_counter(hide)
-    text = hide || !ChestFinder.opt(:SHOW_COUNTER) ? "" : counter_text
+    boxed = defined?(DungeonHelper) && DungeonHelper.on? && DungeonHelper.opt(:SHOW_HERE)   # it counts them there
+    text = hide || boxed || !ChestFinder.opt(:SHOW_COUNTER) ? "" : counter_text
     return if text.empty? && @counter.nil?
     unless @counter
       @counter = new_sprite

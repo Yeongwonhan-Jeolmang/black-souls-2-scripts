@@ -7,6 +7,7 @@
 #      - your floor, the depth, and how much stronger that makes enemies
 #      - whether the next floor can get harder, and how likely that is
 #      - who or what is on this floor: the merchant, a book, Mimics...
+#      - how many chests are left
 #      - the way to the lever, and once it's pulled, to the door. It also
 #        says when a boss is behind the door.
 #
@@ -16,7 +17,8 @@
 #  GOOD TO KNOW
 #    - The depth can rise from floor 10, 30, 50 and so on, 1 time in 5. It
 #      goes up by one at a time, and stays until you leave.
-#    - The Chest Finder mod shows the chests of the floor you're on.
+#    - The Chest Finder mod shows where the chests are. Its own counter is
+#      left out here, because it would sit behind the game's floor display.
 #
 #  INSTALL
 #    Insert a new slot directly ABOVE "Main" (the very last script), and
@@ -45,6 +47,7 @@ module DungeonHelper
   OPEN     = 664      # switch: the lever is pulled
   BOSS     = 677      # switch: a boss is behind the door
   LEVER, NEXT = 277, 276              # common events of the lever and the door
+  CHESTS   = 665..670 # switches: this chest is here
   MAX_POWER = 19
   # From which floor the depth can rise, for depth 0, 1, 2...; after that 200.
   FLOORS = [10, 30, 50, 70, 90, 110, 130, 150, 170]
@@ -100,6 +103,14 @@ module DungeonHelper
     found.compact.uniq
   end
 
+  # Chests on this floor you haven't opened. An opened one shows another page.
+  def self.chests
+    $game_map.events.values.count do |ev|
+      page = ev.instance_variable_get(:@page)
+      page && page.condition.switch1_valid && CHESTS.include?(page.condition.switch1_id)
+    end
+  end
+
   def self.goal
     open = $game_switches[OPEN]
     ev = $game_map.events.values.find { |e| pages(e).any? { |q| page_calls(q, open ? NEXT : LEVER) && (!open || [q.condition.switch1_id, q.condition.switch2_id].include?(OPEN)) } }
@@ -122,6 +133,8 @@ module DungeonHelper
     l = [["Floor #{floor}   Depth #{depth}   Enemies x#{strength}", :plain], [text, warn ? :warn : :plain]]
     who = opt(:SHOW_HERE) ? here : []
     l << ["Here: #{who.join(', ')}", :good] unless who.empty?
+    left = opt(:SHOW_HERE) ? chests : 0
+    l << ["#{left} chest#{'s' if left != 1} left", :good] if left > 0
     path = opt(:SHOW_WAY) ? way : nil
     l << [path, path =~ /\ABoss/ ? :warn : :plain] if path
     l
@@ -168,7 +181,7 @@ class DungeonBox
       @sprite = Sprite.new
       @sprite.z = Z
       @sprite.x = @sprite.y = 6
-      @sprite.bitmap = Bitmap.new(470, ROW * 4 + 6)
+      @sprite.bitmap = Bitmap.new(470, ROW * 5 + 6)
     end
     b = @sprite.bitmap
     b.clear

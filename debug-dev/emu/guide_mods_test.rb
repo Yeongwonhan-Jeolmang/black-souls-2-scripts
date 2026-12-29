@@ -55,6 +55,8 @@ sw(675); var(119, 8); check "floor 8: #{D.rise_line[0]}", D.rise_line == ["Can g
 var(119, 9); check "floor 9: #{D.rise_line[0]}", D.rise_line == ["The next floor can be harder: 1 in 5.", true]
 [673, 674].each { |i| sw(i) }; $game_map.refresh; $game_player.moveto(5, 5); puts D.lines.map { |l| "     " + l[0] }
 check "  the merchant and the book, and the way to the lever", D.lines[2][0] == "Here: strange book, merchant" || D.lines[2][0] == "Here: merchant, strange book" and D.lines[3][0].start_with?("Lever:")
+(665..670).each { |i| sw(i) }; $game_map.refresh; a = D.chests; ChestFinder; c = ChestMarks.new; c.update; quiet = c.instance_variable_get(:@counter).nil?; sw(781); sw(784); $game_map.refresh
+check "  chests left: #{a}, after opening two #{D.chests}; Chest Finder's own counter is gone", a == 6 && D.chests == 4 && quiet && D.lines.any? { |t, _| t == "4 chests left" }
 sw(664); sw(677); $game_map.refresh; check "  lever pulled: #{D.way}", D.way.start_with?("Boss door:")
 floors = MAPS.select { |m| m.between?(203, 306) && map(m).events.values.any? { |e| e.pages.any? { |p| p.list.any? { |c| c.code == 117 && c.parameters == [277] } } } }
 no = floors.reject { |m| fresh(m); a = D.goal; sw(664); $game_map.refresh; b = D.goal; a && a[0] == "Lever" && b && b[0] == "Door" && a[1] != b[1] }

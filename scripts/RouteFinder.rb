@@ -1999,10 +1999,16 @@ module RouteFinder
   def self.tales
     far = { :here => 0, :open => 1, :closed => 2, :none => 3 }
     rank = { :open => 0, :carried => 1, :missed => 2, :shelved => 3 }
+    goals = {}
+    (0...TALES.size).each { |n| goals[n] = goal([:tale, n]) if tale_state(n) == :open }
+    away = goals.values.uniq.reject { |g| here?(g) }
+    from = from_here
+    ways = { :open => search_all(from, away, true) }
+    ways[:closed] = search_all(from, away - ways[:open].keys, false)
     (0...TALES.size).sort_by do |n|
-      state = tale_state(n)
-      kind, path = state == :open ? route([:tale, n]) : [:none]
-      [rank[state], far[kind], path ? path.size : 0, n]
+      g = goals[n]
+      kind = g.nil? ? :none : !away.include?(g) ? :here : [:open, :closed].find { |k| ways[k][g] } || :none
+      [rank[tale_state(n)], far[kind], ways[kind] ? ways[kind][g].size : 0, n]
     end.map { |n| [:tale, n] }
   end
 
@@ -2166,9 +2172,15 @@ module RouteFinder
   #   strict: only through what's open now.
   #--------------------------------------------------------------------------
   def self.search(first, t, strict)
+    search_all(first, [t], strict)[t]
+  end
+
+  # The same for many targets at once: { target => exits }
+  def self.search_all(first, targets, strict)
+    by_map = Hash.new { |h, m| h[m] = [] }     # map => targets that can be on it
+    targets.each { |t| target_maps(t).each { |m| by_map[m] |= [t] } }
     leads  = {}      # exit => where it goes, looked up once per search
     shut   = {}      # gate => closed?
-    maps   = t[0] == :zone ? target_maps(t) : nil
     cost   = {}      # exits that are settled
     back   = {}
     open   = {}      # exits still to look at => steps
@@ -2179,13 +2191,13 @@ module RouteFinder
       open[i] = steps
       (queue[steps] ||= []) << i
     end
-    best = nil
+    best = {}        # target => [steps, last exit]
     at   = 0
     until open.empty?
       at += 1 while queue[at].nil? || queue[at].empty?
       i = queue[at].shift
       next if open[i] != at           # reached a shorter way since
-      break if best && best[0] <= at
+      break if targets.all? { |t| best[t] && best[t][0] <= at }
       open.delete(i)
       cost[i] = at
       now  = leads[i] ||= leads_to(i) || :closed
@@ -2193,8 +2205,10 @@ module RouteFinder
       next unless spot
       c = at + EXIT_COST
       c += 400 if now == :closed      # prefer ways with fewer closed exits
-      goal = maps ? (maps.include?(spot[0]) ? 0 : nil) : goal_cost(t, spot, strict)
-      best = [c + goal, i] if goal && (!best || c + goal < best[0])
+      by_map[spot[0]].each do |t|
+        goal = t[0] == :zone ? 0 : goal_cost(t, spot, strict)
+        best[t] = [c + goal, i] if goal && (!best[t] || c + goal < best[t][0])
+      end if by_map.key?(spot[0])
       next unless REACH[spot]
       REACH[spot].each do |e|
         n = e[0]
@@ -2211,10 +2225,12 @@ module RouteFinder
         (queue[total] ||= []) << n
       end
     end
-    return nil unless best
-    path = [best[1]]
-    path.unshift(back[path[0]]) while back[path[0]]
-    path
+    best.keys.each do |t|
+      path = [best[t][1]]
+      path.unshift(back[path[0]]) while back[path[0]]
+      best[t] = path
+    end
+    best
   end
 
   # Is the target on this map, and can you walk to it from here?

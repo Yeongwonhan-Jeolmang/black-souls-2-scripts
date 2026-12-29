@@ -67,6 +67,19 @@ module GodMode
     false
   end
 
+  # The key is one of RPG Maker's (:F7) or a Windows key code (0x48 = H).
+  def self.key_pressed?
+    key = TOGGLE_KEY
+    return Input.trigger?(key) if key.is_a?(Symbol)
+    @foreground ||= Win32API.new('user32', 'GetForegroundWindow', '', 'i')
+    @window     ||= Win32API.new('user32', 'FindWindowA', 'pp', 'i').call('RGSS Player', 0)
+    down = (SHIFT_STATE.call(key) & 0x8000) != 0 && (@window == 0 || @foreground.call == @window)
+    was, @key_down = @key_down, down
+    down && !was
+  rescue
+    false
+  end
+
   # Harmful states blocked no matter where they come from (enemy-inflicted
   # states are blocked anyway). Remove an ID to let that state through.
   ALWAYS_BLOCK_STATES = [
@@ -409,7 +422,7 @@ class << Input
   alias godmode_input_update update
   def update
     godmode_input_update
-    GodMode.toggle if trigger?(GodMode::TOGGLE_KEY) && !GodMode.shift_held?   # Shift+key belongs to another mod
+    GodMode.toggle if GodMode.key_pressed? && !GodMode.shift_held?   # Shift+key belongs to another mod
   end
 end
 

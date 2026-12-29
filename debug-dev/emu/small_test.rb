@@ -88,7 +88,7 @@ $game_message.clear
 check "only the last 300", B.log.size == 300 && B.log.last[2][0] =~ /\ALine 399/
 check "saved with the game", Marshal.load(Marshal.dump($game_system)).instance_variable_get(:@message_backlog).size == 300
 def B.opt(n); n == :SHOW_FACES ? false : const_get(n); end
-w = Window_MessageBacklog.new
+w = Window_MessageBacklog.new; w.update until w.built?
 wide = w.contents.ops.select { |o| o[0] == 'text' && o[11] > o[3] }
 check "long lines wrap", wide.empty? && w.instance_variable_get(:@rows).size > 600
 w.scroll(-100000); check "scrolls to the first one", w.instance_variable_get(:@top) == 0

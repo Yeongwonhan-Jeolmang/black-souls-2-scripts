@@ -13,7 +13,8 @@
 #    - "No talk" means you can't understand them anymore. "Different" means
 #      they're there, but it isn't the same as with more SEN.
 #    - Things you can't use, like bloodstains, are left out.
-#    - Only the map you're on, not the whole area around it.
+#    - With the Route Finder mod, Left/Right also shows the whole area: all
+#      maps of the zone you're in.
 #
 #  INSTALL
 #    Insert a new slot directly ABOVE "Main" (the very last script), and
@@ -68,16 +69,40 @@ module SenLens
 
   # Everything here that isn't the same at every SEN.
   def self.rows
-    found = $game_map.events.values.map { |ev| row(ev) }.compact
+    group($game_map.events.values.map { |ev| row(ev) }.compact)
+  end
+
+  def self.group(found)
     order = { :talk => 0, :fight => 1, :item => 2 }
     found.group_by { |r| [r.name, r.states] }.map { |(name, states), l| Row.new(name, states, l.size) }
          .sort_by { |r| [order[(r.states - [:gone, :mute, :other]).first] || 3, r.name] }
   end
 
-  def self.row(ev)
+  # The zone you're in and its other maps: [name, [maps]], or nil. That's the
+  # Route Finder's list.
+  def self.zone
+    return nil unless defined?(RouteFinder)
+    name, maps = RouteFinder::ZONES.find { |_, l| l.include?($game_map.map_id) }
+    name && maps.size > 1 ? [name, maps - [$game_map.map_id]] : nil
+  end
+
+  # The events of a map you aren't on, as they'd be if you went there.
+  def self.events_of(map)
+    load_data(sprintf("Data/Map%03d.rvdata2", map)).events.map do |id, data|
+      ev = Game_Event.allocate
+      { :@map_id => map, :@id => id, :@event => data }.each { |n, v| ev.instance_variable_set(n, v) }
+      ev
+    end
+  end
+
+  def self.rows_of(map)
+    events_of(map).map { |ev| row(ev, map) }.compact
+  end
+
+  def self.row(ev, map = $game_map.map_id)
     return nil if ev.instance_variable_get(:@erased)
     pages = LEVELS.map { |sen| at(sen) { ev.find_proper_page } }
-    looks = LEVELS.zip(pages).map { |sen, page| at(sen) { Look.new(page, ev.id) } }
+    looks = LEVELS.zip(pages).map { |sen, page| at(sen) { Look.new(page, ev.id, map) } }
     states = looks.map { |l| l.state }
     return nil if states.uniq.size == 1 && (pages.uniq.size == 1 || states[0] == :gone)
     # The same kind of thing on another page: is it said differently?
@@ -109,8 +134,8 @@ module SenLens
   class Look
     attr_reader :state, :name, :words, :corpse
 
-    def initialize(page, event)
-      @event, @words = event, []
+    def initialize(page, event, map)
+      @event, @map, @words = event, map, []
       @state = page && page.trigger < 3 ? read(page) : :gone
       @name ||= enemy_name if @state == :fight
     end
@@ -178,7 +203,7 @@ module SenLens
     def true?(p, list, i)
       return false if p[0] == 12      # a script: don't run it just to look
       ask = Game_Interpreter.new
-      { :@map_id => $game_map.map_id, :@event_id => @event, :@list => [list[i], list[-1]], :@index => 0,
+      { :@map_id => @map, :@event_id => @event, :@list => [list[i], list[-1]], :@index => 0,
         :@indent => list[i].indent, :@params => p }.each { |n, v| ask.instance_variable_set(n, v) }
       ask.command_111
       ask.instance_variable_get(:@branch)[list[i].indent] ? true : false
@@ -233,12 +258,22 @@ class Window_SenLens < Window_Selectable
   COLORS = { :warn => [255, 190, 110], :bad => [255, 130, 110], :dim => [140, 140, 140] }
 
   def initialize(y, height)
-    @rows = SenLens.rows
+    @rows = []
     super(0, y, Graphics.width, height)
-    refresh
-    select(0)
     activate
   end
+
+  def rows=(list)
+    @rows = list
+    create_contents    # as tall as this list
+    self.oy = 0
+    refresh
+    select(0)
+  end
+
+  # Left/Right switch between this map and the area.
+  def cursor_right(wrap = false); end
+  def cursor_left(wrap = false);  end
 
   def item_max; @rows ? @rows.size : 0; end
 
@@ -274,15 +309,40 @@ class Scene_SenLens < Scene_MenuBase
     @head_window = Window_SenLensHead.new
     @help_window = Window_Help.new(1)
     @help_window.y = Graphics.height - @help_window.height
-    @help_window.set_text("Prescription Drugs raise your SEN by 30.")
     y = @head_window.height
     @list_window = Window_SenLens.new(y, @help_window.y - y)
     @list_window.set_handler(:cancel, method(:return_scene))
+    @zone  = SenLens.zone
+    @here  = $game_map.events.values.map { |ev| SenLens.row(ev) }.compact
+    @found = @here.dup
+    @todo  = @zone ? @zone[1].dup : []
+    show(false)
+  end
+
+  def show(area)
+    @area = area
+    @list_window.rows = SenLens.group(area ? @found : @here)
+    help
+  end
+
+  def help
+    text = @zone.nil? ? "Prescription Drugs raise your SEN by 30." :
+           !@area     ? "This map.   Left/Right: all of #{@zone[0]}" :
+           @todo.any? ? "All of #{@zone[0]}: looking..." : "All of #{@zone[0]}.   Left/Right: this map"
+    @help_window.set_text(text)
   end
 
   def update
     super
     SenLens.clear_request
+    return if scene_changing? || @zone.nil?
+    if Input.trigger?(:LEFT) || Input.trigger?(:RIGHT)
+      Sound.play_cursor
+      show(!@area)
+    elsif @area && @todo.any?
+      @found += SenLens.rows_of(@todo.shift)     # one map a frame
+      show(true) if @todo.empty?
+    end
   end
 end
 
