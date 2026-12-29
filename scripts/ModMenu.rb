@@ -19,7 +19,8 @@
 #      F11 Bonfire Teleport, Shift+F3 Quest Tracker, Shift+F7 Ending
 #      Tracker, Shift+F8 Boss Tracker, Shift+F11 Soul Editor, N World Map,
 #      R Route Finder, L Message Backlog, I Enemy Weaknesses,
-#      E SEN Anywhere, B Shop Anywhere, T Loadouts).
+#      E SEN Anywhere, B Shop Anywhere, U Level Up Anywhere,
+#      T Loadouts).
 #
 #  CONTROLS
 #      Enter       switch the selected mod on/off (or open it, for tools)
@@ -44,7 +45,7 @@ module ModSettings
 
   # Mods that start OFF until switched on in the menu.
   DEFAULT_OFF = [:KeepSouls, :AlwaysEscape, :InfiniteFlasks, :InfiniteItems, :NoSenLoss, :FreeUpgrades, :SkeletonKey,
-                 :KeepEverything]
+                 :KeepEverything, :NoCooldowns, :FreeSkills]
 
   @keys = {}
 
@@ -116,12 +117,15 @@ module ModMenu
   # The pages of the menu. What isn't in one is only under "All".
   GROUPS = [
     ["Cheats", ["God Mode", "One-Hit Kill", "Stealth Mode", "Keep Souls", "Always Escape", "Infinite Flasks",
-                "Infinite Items", "No SEN Loss", "Free Upgrades", "Skeleton Key", "Keep Everything", "Item Giver",
+                "Infinite Items", "Free Skills", "No Cooldowns", "No SEN Loss", "Free Upgrades", "Skeleton Key",
+                "Keep Everything", "Item Giver",
                 "Soul Editor"]],
     ["Story",  ["Quest Tracker", "Boss Tracker", "Ending Tracker", "Kill Confirm", "Choice Notes", "No H-Scenes"]],
     ["Battle", ["Enemy HP Display", "Enemy Weaknesses", "Damage Preview", "Turn Order"]],
-    ["Map",    ["Exit Labels", "Lost Souls Marker", "World Map", "Route Finder", "Chest Finder", "Bonfire Teleport"]],
-    ["Tools",  ["Message Backlog", "SEN Anywhere", "Shop Anywhere", "Loadouts", "Borderless Fullscreen", "Hotkeys"]],
+    ["Map",    ["Exit Labels", "Trap Warnings", "Lost Souls Marker", "World Map", "Route Finder", "Chest Finder",
+                "Bonfire Teleport"]],
+    ["Tools",  ["Message Backlog", "SEN Anywhere", "Shop Anywhere", "Level Up Anywhere", "Loadouts",
+                "Borderless Fullscreen", "Hotkeys"]],
   ]
 
   def self.mod(name)
@@ -186,7 +190,8 @@ module ModMenu
   #--------------------------------------------------------------------------
   PERSONAL   = ["No H-Scenes", "Borderless Fullscreen", "Hotkeys"]
   CHEATS     = ["God Mode", "One-Hit Kill", "Stealth Mode", "Keep Souls", "Always Escape", "Infinite Flasks",
-                "Infinite Items", "No SEN Loss", "Free Upgrades", "Skeleton Key", "Keep Everything"]
+                "Infinite Items", "Free Skills", "No Cooldowns", "No SEN Loss", "Free Upgrades", "Skeleton Key",
+                "Keep Everything"]
   OWN = [:mm_preset_1, :mm_preset_2]
 
   # The mods a preset can switch.
@@ -278,6 +283,7 @@ module ModMenu
     "Enemy Weaknesses" => [:EnemyWeakness,   :OPEN_KEY,   false],
     "SEN Anywhere"     => [:SenAnywhere,     :OPEN_KEY,   false],
     "Shop Anywhere"    => [:ShopAnywhere,    :OPEN_KEY,   false],
+    "Level Up Anywhere" => [:LevelAnywhere,  :OPEN_KEY,   false],
     "Loadouts"         => [:Loadouts,        :SWAP_KEY,   false],
   }
 
@@ -304,6 +310,7 @@ module ModMenu
     switch_mod(l, :GodMode, "God Mode", "No damage and no harmful statuses.") do |m| [
       bool(m, :BLOCK_MP_DAMAGE, "Block MP damage", "Enemies can't drain or damage your MP."),
       bool(m, :BLOCK_TP_DAMAGE, "Block TP damage", "Enemies can't drain or damage your TP."),
+      bool(m, :SAFE_FALLS, "Safe falls", "Deadly drops put you back where you stood."),
       bool(m, :SHOW_BANNER, "On/off banner", "Show a banner when it's switched.")] end
 
     switch_mod(l, :OneHitKill, "One-Hit Kill", "Your attacks defeat enemies in one hit.") do |m| [
@@ -324,6 +331,10 @@ module ModMenu
 
     setting_mod(l, :InfiniteItems, "Infinite Items", "Using an item doesn't use it up.") do |m| [
       bool(m, :ONE_TIME_ITEMS, "Souls and boosts too", "Also souls, stat boosts and scrolls.")] end
+
+    setting_mod(l, :FreeSkills, "Free Skills", "Your skills and spells cost no MP or HP.")
+
+    setting_mod(l, :NoCooldowns, "No Cooldowns", "Your skills never have to cool down.")
 
     setting_mod(l, :NoSenLoss, "No SEN Loss", "Killing and cruel choices don't lower your SEN.") do |m| [
       bool(m, :ITEMS, "Items still cost SEN", "Black Souls, Girl's Photo, Blackwell's Blood Vial.")] end
@@ -466,6 +477,12 @@ module ModMenu
       missing(l, "Bonfire Teleport", "BonfireTeleport")
     end
 
+    setting_mod(l, :TrapWarnings, "Trap Warnings", "Marks deadly drops and traps near you.") do |m| [
+      bool(m, :SHOW_DROPS, "Deadly drops", "In red. Not with the Cheshire Cat's Ring on."),
+      bool(m, :SHOW_TRAPS, "Traps", "Pendulums, blades and hidden traps."),
+      cycle(m, :DISTANCE, "Distance", "How close you have to be.",
+            { 3 => "3 steps", 5 => "5 steps", 8 => "8 steps", 20 => "Whole screen" })] end
+
     setting_mod(l, :LostSouls, "Lost Souls Marker", "Shows where you dropped your souls.") do |m| [
       bool(m, :SHOW_LINE, "Line at the bottom", "How many there are, and where."),
       bool(m, :SHOW_ARROW, "Arrow", "The blue arrow on their map."),
@@ -487,6 +504,13 @@ module ModMenu
                      lambda { SceneManager.goto(Scene_ShopAnywhere); true })
     else
       missing(l, "Shop Anywhere", "ShopAnywhere")
+    end
+
+    if mod(:LevelAnywhere) && defined?(Scene_LevelAnywhere)
+      l << Entry.new("Level Up Anywhere", "Offer souls and see your new stats first.", nil, nil, [],
+                     lambda { SceneManager.goto(Scene_LevelAnywhere); true })
+    else
+      missing(l, "Level Up Anywhere", "LevelAnywhere")
     end
 
     if mod(:Loadouts) && defined?(Scene_Loadouts)
@@ -540,7 +564,7 @@ end
   end
 end
 [:ItemGiver, :SoulEditor, :BonfireTeleport, :QuestTracker, :BossTracker, :EndingTracker, :ChestFinder,
- :WorldMap, :RouteFinder, :MessageBacklog, :SenAnywhere, :ShopAnywhere, :EnemyWeakness, :Loadouts].each do |mn|
+ :WorldMap, :RouteFinder, :MessageBacklog, :SenAnywhere, :ShopAnywhere, :LevelAnywhere, :EnemyWeakness, :Loadouts].each do |mn|
   m = ModMenu.mod(mn)
   next unless m && m.respond_to?(:poll_key)
   m.singleton_class.class_eval do

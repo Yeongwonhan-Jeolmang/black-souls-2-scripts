@@ -1,8 +1,8 @@
 # black-souls-2-scripts
 
-Ruby (RGSS3) scripts for **BLACK SOULS II** that make the game easier or completely effortless: God Mode, One-Hit Kill, enemies that never chase you, escapes that never fail, keeping your souls when you die, never losing SEN, endless flasks and items, upgrades without ore, a world map, an arrow that leads you anywhere, labels on every exit, arrows over missed chests, trackers for quests, bosses and endings, notes on what a choice does, a second question before you kill someone, enemy HP numbers and weaknesses, damage previews, turn order, a message backlog, gear loadouts, an item giver, a soul editor, and shopping, raising your SEN, resting and bonfire travel from anywhere.
+Ruby (RGSS3) scripts for **BLACK SOULS II** that make the game easier or completely effortless: God Mode, One-Hit Kill, enemies that never chase you, escapes that never fail, keeping your souls when you die, never losing SEN, endless flasks and items, upgrades without ore, skills that cost nothing, a world map, an arrow that leads you anywhere, labels on every exit, arrows over missed chests, marks on traps and deadly drops, trackers for quests, bosses and endings, notes on what a choice does, a second question before you kill someone, enemy HP numbers and weaknesses, damage previews, turn order, a message backlog, gear loadouts, an item giver, a soul editor, and leveling up, shopping, raising your SEN, resting and bonfire travel from anywhere.
 
-- **35 scripts**, each works **on its own** in any combination.
+- **39 scripts**, each works **on its own** in any combination.
 - An optional **Mod Menu** (press **M**) to switch every mod and its options in-game.
 - **Hotkeys** that work with or without the menu.
 
@@ -79,6 +79,7 @@ Mod settings are saved in `ModToggles.dat` in the game folder; delete it to rese
 | **N** | World Map | — |
 | **R** | Route Finder | — |
 | **L** | Message Backlog | — |
+| **U** | Level Up Anywhere | — |
 | **T** | Loadouts: next set | Loadouts: list |
 | **B** | Shop Anywhere | — |
 | **E** | SEN Anywhere | — |
@@ -118,7 +119,7 @@ They leave options, No H-Scenes, Borderless Fullscreen and the hotkeys as they a
 
 - A mod whose script is missing shows greyed out as **not installed**, and selecting it does nothing.
 - Settings are saved in `ModToggles.dat`, so they're the same in every save file and survive restarts.
-- With the menu installed, **Keep Souls, Always Escape, Infinite Flasks, Infinite Items, No SEN Loss, Free Upgrades, Skeleton Key and Keep Everything start off** until you switch them on. Without the menu they're on as soon as they're installed.
+- With the menu installed, **Keep Souls, Always Escape, Infinite Flasks, Infinite Items, Free Skills, No Cooldowns, No SEN Loss, Free Upgrades, Skeleton Key and Keep Everything start off** until you switch them on. Without the menu they're on as soon as they're installed.
 
 ---
 
@@ -128,12 +129,14 @@ They leave options, No H-Scenes, Borderless Fullscreen and the hotkeys as they a
 
 | Script | What it does | Menu options |
 |---|---|---|
-| [God Mode](scripts/GodMode.rb) · F7 | No damage, debuffs or harmful statuses for your party, companions included, and no damage from traps on the map. You can't lose a battle while it's on, so anything the game only shows after a lost battle won't happen. Falls and other deaths that an event plays out by itself still happen. Madness from your own items still works, without costing HP. | Block MP damage · Block TP damage · On/off banner |
+| [God Mode](scripts/GodMode.rb) · F7 | No damage, debuffs or harmful statuses for your party, companions included, and no damage from traps on the map. You can't lose a battle while it's on, so anything the game only shows after a lost battle won't happen. Deadly drops put you back where you were standing, and pendulums can't hurt you. Deaths that belong to the story, or that you choose yourself, still happen. Madness from your own items still works, without costing HP. | Block MP damage · Block TP damage · Safe falls: off to die from drops and pendulums as normal · On/off banner |
 | [One-Hit Kill](scripts/OneHitKill.rb) · F8 | Your attacks defeat enemies in one hit. Bosses still play their phase changes and last words first, so a boss with a second form takes a hit per form. | Never miss · On/off banner |
 | [Keep Souls](scripts/KeepSouls.rb) | You don't drop your souls when you die, also when you're carried off to the Slaughterhouse. Souls you dropped earlier stay where they are, so you can still collect them. | — |
 | [Always Escape](scripts/AlwaysEscape.rb) | Escaping from a battle always works. Fights where the game doesn't let you run (bosses, story fights) stay as they are. | — |
 | [Infinite Flasks](scripts/InfiniteFlasks.rb) | Herb Flasks and Herb Flasks (M) never run out, up to the number a bonfire gives you. | Only refill after battle: flasks are used up as normal, but you get them all back after each battle |
 | [Infinite Items](scripts/InfiniteItems.rb) | Using an item doesn't use it up: herbs, bombs, resins, Homeward Bonedust and so on. Items the story takes from you, or that you sell or trade, still go. So do the souls that ask how many you want to use, like the Green Soul. | Souls and boosts too: also the other souls, permanent stat boosts and scrolls (off by default, because one soul would then be endless souls) |
+| [Free Skills](scripts/FreeSkills.rb) | Your skills and spells cost no MP, and no HP for the few that take some of yours. Works for companions too, not for enemies. | — |
+| [No Cooldowns](scripts/NoCooldowns.rb) | Your skills never have to cool down, so you can use the same one every turn. Works for companions too, not for enemies. | — |
 | [No SEN Loss](scripts/NoSenLoss.rb) | Killing people, breaking things and everything else that lowers your SEN no longer does. You can still lower it yourself with a Black Soul, the Girl's Photo, Blackwell's Blood Vial or the Gear of Madness, and a few story scenes still set it to 0. Turn it off if you want the Nightmare Spirits, the talks at 0 SEN, or endings E, F and G: they need low SEN. | Items still cost SEN |
 | [Free Upgrades](scripts/FreeUpgrades.rb) | Reinforcing weapons takes no ore, at every level. You still need the weapon itself. | — |
 | [Skeleton Key](scripts/SkeletonKey.rb) | Doors that need a Master Key open without one, and keys are never used up. The Route Finder counts these doors as open. | — |
@@ -158,6 +161,7 @@ They leave options, No H-Scenes, Borderless Fullscreen and the hotkeys as they a
 | [Chest Finder](scripts/ChestFinder.rb) · F6 | Bouncing arrows over every unopened chest (gold) and every glowing pickup and unsearched corpse (blue) on the map you're in, and a counter of how many are left with the distance to the nearest. F6 opens a list of every zone and what's still there. With Route Finder installed, press Enter on "Nearest one I'm missing" and it leads you there, or press Enter on a zone for the nearest one in that zone. In the Chaos Dungeon it covers the floor you're on, with a red arrow over a chest that has turned into a Mimic. | Arrows on the map · Counter · Nearest one |
 | [World Map](scripts/WorldMap.rb) · N | The whole game on one map, with a marker where you are, every exit, and the chests and pickups you still need; the ones you've taken are ticked off. Press Enter on an area to see it up close, drawn from your game's own graphics, and Enter there to have the Route Finder lead you to it. The areas of the endings stay hidden until you're in one. The Chaos Dungeon's floors aren't on it. | Chests and pickups · Ending areas (spoilers) |
 | [Route Finder](scripts/RouteFinder.rb) · R | Pick a zone, bonfire or boss and a green arrow leads you there, exit by exit. It knows which doors are open in your save, and the elevators, bridges and rings you need; if the way is closed it says where and what's missing. The arrow points straight at the next exit, so you still find your own way around walls. Places you can only leave by bonfire tell you which one to warp to. After you die, it can lead you back to your souls. | Arrow · Line at the bottom |
+| [Trap Warnings](scripts/TrapWarnings.rb) | Marks what can kill or hurt you when you get close: deadly drops and pendulums in red, blades and hidden floor traps in orange. Drops aren't marked while you wear the Cheshire Cat's Ring, because you survive them with it. | Deadly drops · Traps · Distance: 3, 5 or 8 steps, or the whole screen |
 | [Lost Souls Marker](scripts/LostSouls.rb) | After you die, a line at the bottom says how many souls you left and where, and on that map a blue arrow points to them. Some areas have no spot to pick them up; the line then says they're gone for good. | Line at the bottom · Arrow · Guide me right away (with Route Finder) |
 | [Exit Labels](scripts/ExitLabels.rb) | A label shows where a door, path or map edge leads when you get close: "To Lutwidge Town". It follows the story, so an exit that changes gets the right name. Warps you choose from a menu have no label. | Same-zone exits: also label exits that stay in the same zone |
 
@@ -181,6 +185,7 @@ They leave options, No H-Scenes, Borderless Fullscreen and the hotkeys as they a
 | [Bonfire Teleport](scripts/BonfireTeleport.rb) · F11 | **Rest here** heals and cures your party and refills your flasks, wherever you are. Below it, travel to any of the 36 bonfires you've lit. You arrive where the game's own warp puts you, and that bonfire becomes your respawn point. | Rest here |
 | [SEN Anywhere](scripts/SenAnywhere.rb) · E | Raise your SEN from wherever you are with Prescription Drugs, 30 SEN each: first the ones you have, then new ones for the shop's price of 1,000 souls. To buy, you must have opened a shop that sells them (the doll in the Mental Ward or the Old Sheep), and one of the two must still be around. With the Gear of Madness you can also set your SEN to 100 or 0. | Without a seller |
 | [Shop Anywhere](scripts/ShopAnywhere.rb) · B | Open the shops of the 18 sellers from wherever you are, with their own goods and prices. Some are listed once you've talked to them or made a covenant, the others after you've opened their shop once with the mod installed. "Find an item..." lists everything they sell and who sells it cheapest. Mabel's shops in the Chaos Dungeon aren't in it. | Gone sellers too: also those who died, left or won't talk to you |
+| [Level Up Anywhere](scripts/LevelAnywhere.rb) · U | Offer souls and level up without going back to Node or Mabel. Shows the cost, your new stats and the skills you'd learn before you pay. Same prices as in the game. Also works if Node is dead or won't talk to you. | — |
 | [Loadouts](scripts/Loadouts.rb) · T | Five sets of your weapon, shield, head, body and rings. T puts on the next one, Shift+T opens the list to save, change or clear them. Each set can also leave Techniques out of your list in battle; you can still use them all with another set. Follows reinforced gear, and tells you what you don't have anymore. Only for your own character. | — |
 
 ### Mod Menu
@@ -204,7 +209,7 @@ module OneHitKill
 ```
 
 - `START_ENABLED` is whether God Mode, One-Hit Kill or Stealth Mode is on the very first time; after that your last choice is kept.
-- `ENABLED = false` turns No H-Scenes, Choice Notes, Exit Labels, Enemy HP Display, Enemy Weaknesses, Damage Preview, Turn Order, Kill Confirm, Lost Souls Marker, Infinite Items, Keep Souls, Always Escape, Infinite Flasks, No SEN Loss, Free Upgrades, Skeleton Key or Keep Everything off without removing it.
+- `ENABLED = false` turns No H-Scenes, Choice Notes, Exit Labels, Enemy HP Display, Enemy Weaknesses, Damage Preview, Turn Order, Kill Confirm, Lost Souls Marker, Trap Warnings, Free Skills, No Cooldowns, Infinite Items, Keep Souls, Always Escape, Infinite Flasks, No SEN Loss, Free Upgrades, Skeleton Key or Keep Everything off without removing it.
 - Hotkeys are set by `TOGGLE_KEY` (`:F7`, `:F8`, or a Windows virtual-key code for Stealth Mode), `OPEN_KEY` or `SWAP_KEY` (Windows virtual-key codes).
 - When the Mod Menu is installed, anything changed in the menu takes priority over these values.
 

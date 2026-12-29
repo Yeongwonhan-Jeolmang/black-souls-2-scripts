@@ -23,13 +23,14 @@ module Cfg
   SLOTS = [
     ['God Mode', 'GodMode'], ['One-Hit Kill', 'OneHitKill'], ['Stealth Mode', 'StealthMode'],
     ['Keep Souls', 'KeepSouls'], ['Always Escape', 'AlwaysEscape'], ['Infinite Flasks', 'InfiniteFlasks'],
+    ['Free Skills', 'FreeSkills'], ['No Cooldowns', 'NoCooldowns'],
     ['No SEN Loss', 'NoSenLoss'], ['Free Upgrades', 'FreeUpgrades'], ['Skeleton Key', 'SkeletonKey'], ['Keep Everything', 'KeepEverything'],
     ['Quest Tracker', 'QuestTracker'], ['Boss Tracker', 'BossTracker'], ['Ending Tracker', 'EndingTracker'],
     ['Chest Finder', 'ChestFinder'], ['Exit Labels', 'ExitLabels'], ['No H-Scenes', 'NoHScenes'], ['Kill Confirm', 'KillConfirm'], ['Choice Notes', 'ChoiceNotes'],
     ['Enemy HP Display', 'EnemyHPDisplay'], ['Enemy Weaknesses', 'EnemyWeakness'], ['Turn Order', 'TurnOrder'], ['Damage Preview', 'DamagePreview'], ['Infinite Items', 'InfiniteItems'],
-    ['World Map', 'WorldMap'], ['Route Finder', 'RouteFinder'], ['Lost Souls Marker', 'LostSouls'], ['Message Backlog', 'MessageBacklog'], ['Borderless Fullscreen', 'BorderlessFullscreen'],
+    ['World Map', 'WorldMap'], ['Route Finder', 'RouteFinder'], ['Lost Souls Marker', 'LostSouls'], ['Trap Warnings', 'TrapWarnings'], ['Message Backlog', 'MessageBacklog'], ['Borderless Fullscreen', 'BorderlessFullscreen'],
     ['Item Giver', 'ItemGiver'], ['Soul Editor', 'SoulEditor'], ['Bonfire Teleport', 'BonfireTeleport'],
-    ['SEN Anywhere', 'SenAnywhere'], ['Shop Anywhere', 'ShopAnywhere'], ['Loadouts', 'Loadouts'],
+    ['SEN Anywhere', 'SenAnywhere'], ['Shop Anywhere', 'ShopAnywhere'], ['Level Up Anywhere', 'LevelAnywhere'], ['Loadouts', 'Loadouts'],
     ['Mod Menu', 'ModMenu'],
   ]
   SLOT_NAMES = SLOTS.map(&:first)

@@ -23,7 +23,7 @@ keys = { 'God Mode' => 'F7', 'One-Hit Kill' => 'F8', 'Stealth Mode' => 'F4', 'It
 check "each row shows its hotkey", keys.all? { |l, k| by[l].key == k }
 
 check "Keep Souls, Always Escape and Stealth Mode start off", !KeepSouls.opt(:ENABLED) && !AlwaysEscape.opt(:ENABLED) && !StealthMode.enabled?
-check "the new cheats and the endless ones start off", [InfiniteFlasks, InfiniteItems, NoSenLoss, FreeUpgrades, SkeletonKey, KeepEverything].none? { |m| m.opt(:ENABLED) }
+check "the new cheats and the endless ones start off", [InfiniteFlasks, InfiniteItems, NoSenLoss, FreeUpgrades, SkeletonKey, KeepEverything, FreeSkills, NoCooldowns].none? { |m| m.opt(:ENABLED) }
 by['Keep Souls'].set.call(true)
 ModSettings.instance_variable_set(:@data, nil)        # as if the game restarted
 check "Keep Souls on survives a restart", KeepSouls.opt(:ENABLED) == true
@@ -45,7 +45,7 @@ by['Item Giver'].options[0].set.call(false)
 SceneManager.instance_variable_set(:@scene, sc = Scene_ModMenu.new); sc.start
 list = sc.instance_variable_get(:@list); opts = sc.instance_variable_get(:@options)
 list.select(0); sc.on_options; 8.times { opts.update }
-check "options window opens for God Mode", opts.active && opts.item_max == 3
+check "options window opens for God Mode", opts.active && opts.item_max == 4
 was = GodMode.opt(:BLOCK_MP_DAMAGE); opts.select(0); sc.on_option
 check "an option switches from the window", GodMode.opt(:BLOCK_MP_DAMAGE) == !was
 sc.on_option

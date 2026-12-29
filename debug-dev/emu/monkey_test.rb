@@ -103,7 +103,7 @@ problem = nil; sp = $SPRITES.size
 Dir[File.join(Cfg::DATA_COPY, 'Map[0-9]*.rvdata2')].map { |f| f[/\d+(?=\.)/].to_i }.sort.each do |m|
   begin
     $game_map.setup(m); some_progress; map_scene
-    list = [ChestMarks.new, RouteGuide.new, ExitLabelSprites.new, LostSoulsMarker.new]
+    list = [ChestMarks.new, RouteGuide.new, ExitLabelSprites.new, LostSoulsMarker.new, TrapMarks.new]
     RouteFinder.guide = [[:zone, RouteFinder::ZONES.sample[0]], [:f, rand(RouteFinder::BONFIRES.size)], [:b, rand(RouteFinder::BOSSES.size)]].sample
     6.times do
       $game_player.moveto(rand($game_map.width), rand($game_map.height)); RouteFinder.origin = nil

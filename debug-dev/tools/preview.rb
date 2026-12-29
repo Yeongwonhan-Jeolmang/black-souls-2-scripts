@@ -78,6 +78,7 @@ MessageBacklog.add(:choice, nil, ["I'll be careful."], "", 0)
   open_scene(scene)
   save(name)
 end
+$game_variables[14] = me.id; s = open_scene(Scene_LevelAnywhere); s.change(2); save('level_anywhere')
 
 s = open_scene(Scene_SoulEditor)
 s.instance_variable_get(:@command).select(0)
@@ -106,3 +107,11 @@ RouteFinder.guide = [:zone, "Sewer"]
 [RouteGuide, ExitLabelSprites, ChestMarks].each { |k| o = k.new; 20.times { o.update } }
 m = $game_map
 save('on_the_map', [2, -m.display_x * 32, -m.display_y * 32, m.width * 32, m.height * 32, 0, 0, m.width, m.height])
+
+$WINDOWS.clear
+$SPRITES.clear
+$game_map.setup(1)
+$game_player.moveto(20, 41)
+o = TrapMarks.new; 20.times { o.update }
+m = $game_map
+save('traps', [1, -m.display_x * 32, -m.display_y * 32, m.width * 32, m.height * 32, 0, 0, m.width, m.height])

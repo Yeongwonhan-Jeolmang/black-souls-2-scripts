@@ -100,6 +100,9 @@ w.item_max.times { |i| w.select(i); s.update; tight("Shop search, #{w.item.name}
   s = open_scene(Scene_SenAnywhere); tight("SEN Anywhere, #{drugs} drugs and #{souls} souls")
 end
 $game_variables[38] = 100; $game_party.gain_gold(99_999_999)
+hero = $game_party.leader; $game_variables[14] = hero.id; before = [hero.level, hero.exp]
+[1, 99, 700, hero.max_level].each { |lv| hero.change_level(lv, false); s = open_scene(Scene_LevelAnywhere); tight("Level Up Anywhere at #{lv}"); s.change(9999); tight("Level Up Anywhere at #{lv}, as many as possible"); s.level_up; tight("Level Up Anywhere at #{lv}, done") }
+hero.change_level(before[0], false); $game_party.gain_gold(99_999_999)
 s = open_scene(Scene_Loadouts); w = s.instance_variable_get(:@list_window)
 5.times { |i| w.select(i); s.update; tight("Loadouts #{i + 1}") }
 $game_party.gain_item(names[0], 1)

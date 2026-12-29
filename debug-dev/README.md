@@ -59,6 +59,7 @@ ruby integration.rb ..\..\Scripts.rvdata2     (the whole game from a built pack)
 | `exits_test.rb` | Exit Labels: walks into every labelled exit to see where it really goes |
 | `route_test.rb` | Route Finder: every exit against the game's, the arrow and the text |
 | `route_new_game_test.rb`, `route_open_test.rb` | Whole routes from every bonfire, walked at the start of the game and with every door open |
+| `danger_test.rb` | Safe Falls and Trap Warnings with every deadly drop, pendulum and trap in the game; Free Skills and No Cooldowns with every skill; Level Up Anywhere against the game's own level up |
 | `story_mods_test.rb` | Kill Confirm at every "Kill" in the game, No SEN Loss with every event that lowers SEN, Keep Everything with the real New Game Plus event, Free Upgrades with every recipe, Skeleton Key with every key door |
 | `helper_mods_test.rb` | SEN Anywhere, and Shop Anywhere against the shops you get by really talking to every seller |
 | `souls_route_test.rb` | Lost Souls Marker, Route Finder and World Map with the souls you dropped: the real death event, and walking back to souls dropped all over the game |

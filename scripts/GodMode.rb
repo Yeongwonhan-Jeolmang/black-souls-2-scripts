@@ -11,12 +11,14 @@
 #    - Every state an enemy tries to put on you is blocked, instant death
 #      included, plus a list of harmful states from any other source.
 #    - Protected characters can never be knocked out.
+#    - Deadly drops put you back where you were standing, and pendulums
+#      can't hurt you. Set SAFE_FALLS to false to die from them as normal.
 #
 #  GOOD TO KNOW
 #    - You can't lose a battle while it's on, so anything the game only
 #      shows after a lost battle won't happen.
-#    - Damage from traps on the map is blocked too. Falls and other deaths
-#      that an event plays out by itself still happen.
+#    - Damage from traps on the map is blocked too. Deaths that belong to
+#      the story, or that you choose yourself, still happen.
 #    - Madness from your own items still works: you get its attack bonus
 #      and don't lose HP. Enemies can't give it to you.
 #
@@ -46,6 +48,7 @@ module GodMode
   # Protection
   BLOCK_MP_DAMAGE       = true   # block enemy MP damage and drain
   BLOCK_TP_DAMAGE       = true   # block enemy TP damage and drain
+  SAFE_FALLS            = true   # survive deadly drops and pendulums on the map
 
   #============================================================================
   # End of settings. Nothing below needs editing.
@@ -103,6 +106,38 @@ module GodMode
   def self.protects?(battler)
     return false unless enabled? && battler && battler.actor?
     ACTOR_IDS.empty? || ACTOR_IDS.include?(battler.id)
+  end
+
+  #--------------------------------------------------------------------------
+  # * Deaths on the map
+  #--------------------------------------------------------------------------
+  MAP_DEATH = 53           # common event: you die on the map
+  TRAP_HIT  = [56, 282]    # common events: at 1 HP, that trap killed you
+  PENDULUM  = 94           # switch: a pendulum has hit you
+
+  def self.safe_falls?
+    protects?($game_party.leader) && opt(:SAFE_FALLS)
+  end
+
+  # Does touching this lead straight to your death? Not if you're asked first.
+  def self.deadly?(list)
+    list && list.any? { |c| c.code == 117 && c.parameters[0] == MAP_DEATH } && list.none? { |c| c.code == 102 }
+  end
+
+  def self.pendulum?(list)
+    list && list.any? { |c| c.code == 121 && c.parameters == [PENDULUM, PENDULUM, 0] }
+  end
+
+  # The last place you stood that wasn't a drop: [map, x, y, direction]
+  def self.remember_place(player)
+    here = [$game_map.map_id, player.x, player.y]
+    return @place[3] = player.direction if @place && @place[0, 3] == here
+    return if $game_map.events_xy(player.x, player.y).any? { |ev| deadly?(ev.list) }
+    @place = here << player.direction
+  end
+
+  def self.place
+    @place if @place && @place[0] == $game_map.map_id
   end
 
   #--------------------------------------------------------------------------
@@ -269,6 +304,59 @@ class Game_Actor < Game_Battler
   def execute_floor_damage
     return if GodMode.protects?(self)
     godmode_execute_floor_damage
+  end
+end
+
+#==============================================================================
+# ** Deadly drops, pendulums and traps on the map
+#==============================================================================
+class Game_Player < Game_Character
+  alias godmode_player_update update
+  def update
+    godmode_player_update
+    return if moving? || jumping? || transfer? || move_route_forcing || $game_map.interpreter.running?
+    GodMode.remember_place(self)
+  end
+end
+
+class Game_Event < Game_Character
+  #--------------------------------------------------------------------------
+  # * Pendulums don't do anything to you
+  #--------------------------------------------------------------------------
+  alias godmode_start start
+  def start
+    return if GodMode.pendulum?(@list) && GodMode.safe_falls?
+    godmode_start
+  end
+end
+
+class Game_Interpreter
+  #--------------------------------------------------------------------------
+  # * Common Event: when it's your death, stop there instead
+  #--------------------------------------------------------------------------
+  alias godmode_command_117 command_117
+  def command_117
+    if @params[0] == GodMode::MAP_DEATH
+      # A trap that didn't take any HP only "killed" you because you had 1.
+      trap = GodMode::TRAP_HIT.any? { |id| $data_common_events[id] && $data_common_events[id].list.equal?(@list) }
+      return @index = @list.size if trap && GodMode.protects?($game_party.leader)
+      return godmode_climb_back  if !trap && GodMode.deadly?(@list) && GodMode.safe_falls? && GodMode.place
+    end
+    godmode_command_117
+  end
+
+  # You've fallen: back to where you were standing, and the event ends here.
+  def godmode_climb_back
+    _, x, y, direction = GodMode.place
+    screen = $game_map.screen
+    screen.start_fadeout(15)
+    wait(15)
+    $game_player.moveto(x, y)
+    $game_player.set_direction(direction)
+    $game_player.make_encounter_count
+    screen.start_fadein(15)
+    wait(15)
+    @index = @list.size
   end
 end
 
