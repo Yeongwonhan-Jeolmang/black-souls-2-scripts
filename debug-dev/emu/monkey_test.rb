@@ -45,7 +45,7 @@ SCREENS = MOD_FILES.map { |f| File.read(f, encoding: 'UTF-8').scan(/^class (Scen
 KEYS  = [:UP, :DOWN, :DOWN, :LEFT, :RIGHT, :L, :R, :A, :C, :C, :B]
 TYPED = (0x30..0x39).to_a + (0x60..0x69).to_a + [0x08, 0x2E]
 
-BANNERS = [GodModeBanner, OneHitKillBanner, StealthBanner]
+BANNERS = [GodModeBanner, OneHitKillBanner, StealthBanner, QuestBanner]
 def play(klass, frames)
   map_scene
   $MADE = []; sp = $SPRITES.size; wi = $WINDOWS.size
@@ -85,7 +85,7 @@ SCREENS.each do |klass|
   25.times do |round|
     some_progress
     m, x, y = [[101, 21, 21], [2, 24, 57], [1, 20, 59], [66, 21, 21], [33, 33, 90]].sample
-    $game_map.setup(m); $game_player.moveto(x, y)
+    $game_map.setup(m); $game_player.moveto(x, y); RouteFinder.origin = nil
     begin
       n, w, s = play(klass, 120)
       closed += 1 if n < 120
@@ -97,6 +97,26 @@ SCREENS.each do |klass|
   check "#{klass}: 25 rounds of random keys, closed in #{closed}#{problem ? ': ' + problem : ''}", problem.nil?
   check "  and nothing left behind#{left.empty? ? '' : ': ' + left.uniq.join(', ')}", left.empty?
 end
+
+# What the mods draw on the map, on every map of the game.
+problem = nil; sp = $SPRITES.size
+Dir[File.join(Cfg::DATA_COPY, 'Map[0-9]*.rvdata2')].map { |f| f[/\d+(?=\.)/].to_i }.sort.each do |m|
+  begin
+    $game_map.setup(m); some_progress; map_scene
+    list = [ChestMarks.new, RouteGuide.new, ExitLabelSprites.new]
+    RouteFinder.guide = [[:zone, RouteFinder::ZONES.sample[0]], [:f, rand(RouteFinder::BONFIRES.size)], [:b, rand(RouteFinder::BOSSES.size)]].sample
+    6.times do
+      $game_player.moveto(rand($game_map.width), rand($game_map.height)); RouteFinder.origin = nil
+      33.times { list.each { |o| o.update } }
+    end
+    list.each { |o| o.respond_to?(:dispose) ? o.dispose : o.clear }
+  rescue StandardError => e
+    problem ||= "map #{m}: #{e.class}: #{e.message} (#{e.backtrace[0, 2].join(' < ')})"
+  end
+end
+left = $SPRITES[sp..-1].reject { |s| s.disposed? }
+check "marks, arrow and labels on every map#{problem ? ': ' + problem : ''}", problem.nil?
+check "  and nothing left behind (#{left.size})", left.empty?
 
 # Number pad 0 is also Esc to the game, and 2, 4, 6 and 8 are arrows.
 map_scene; SceneManager.call(Scene_SoulEditor); s = SceneManager.scene; s.start
@@ -115,4 +135,15 @@ map_scene; SceneManager.call(Scene_MessageBacklog); s = SceneManager.scene; s.st
 ModMenu.hotkeys = true   # the random keys may have switched them off
 $KEYS_DOWN = [MessageBacklog::OPEN_KEY]; s.update; $KEYS_DOWN = []; Input.update
 check "Message Backlog opened from the Mod Menu: L closes it, as it says", !SceneManager.scene.equal?(s)
+# World Map: an area opened up close while its small picture is being drawn.
+WorldMap.pictures.values.each { |b| b.dispose }; WorldMap.pictures
+$game_map.setup(2); $game_player.moveto(24, 57)
+sp = $SPRITES.size; map_scene; SceneManager.call(Scene_WorldMap); s = SceneManager.scene; s.start
+class << s; def half_done; id = @picked; @making = [id, SmallPicture.new(area(id))]; end; end
+s.half_done; s.open_area; s.close_area; s.redraw
+400.times { s.update }
+s.terminate
+left = $SPRITES[sp..-1].reject { |x| x.disposed? }.size
+check "World Map: no picture stays on the screen after closing it (#{left})", left == 0
+
 finish

@@ -29,6 +29,12 @@ check "Keep Souls #{menu ? 'starts off with the menu' : 'is on by itself'}", Kee
 
 # mod, keys that open it, keys that must not, check method, scene
 SCREENS = [
+  ['QuestTracker',     [0x10, 0x72], [0x72],  :questtracker_check_open, :Scene_QuestTracker],
+  ['BossTracker',      [0x10, 0x77], [0x77],  :bosstracker_check_open, :Scene_BossTracker],
+  ['EndingTracker',    [0x10, 0x76], [0x76],  :endingtracker_check_open, :Scene_EndingTracker],
+  ['ChestFinder',      [0x75], [0x10, 0x75],  :chestfinder_check_open, :Scene_ChestFinder],
+  ['WorldMap',         [0x4E], [0x10, 0x4E],  :worldmap_check_open, :Scene_WorldMap],
+  ['RouteFinder',      [0x52], [0x10, 0x52],  :routefinder_check_open, :Scene_RouteFinder],
   ['ItemGiver',       [0x72],       [0x10, 0x72], :itemgiver_check_open,  :Scene_ItemGiver],
   ['SoulEditor',      [0x10, 0x7A], [0x7A],       :souleditor_check_open, :Scene_SoulEditor],
   ['BonfireTeleport', [0x7A],       [0x10, 0x7A], :bonfiretp_check_open,  :Scene_BonfireTeleport],

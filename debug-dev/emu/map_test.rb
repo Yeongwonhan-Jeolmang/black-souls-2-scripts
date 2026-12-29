@@ -42,6 +42,23 @@ inside = W::EXITS.all? { |id, l| l.all? { |x, y, to, tx, ty| [[id, x, y], [to, t
   p[0].between?(q[0] - 1, r[0] + 1) && p[1].between?(q[1] - 1, r[1] + 1) } } }
 check "both ends of every line are on their areas", inside
 iv = lambda { |n| s.instance_variable_get(n) }
+# The lines are strips, stretched and turned. Follow each one from its start.
+off = []; many = []
+Scene_WorldMap::ZOOMS.each_index do |z|
+  s.instance_variable_set(:@zoom, z); s.redraw
+  want = iv[:@links].map { |id, x, y, to, tx, ty| s.on_the_screen(*(s.spot(id, x, y) + s.spot(to, tx, ty))) }.compact
+  have = iv[:@lines].select { |l| l.visible }
+  many << have.size; off << [z, want.size, have.size] unless want.size == have.size
+  want.zip(have).each do |(x1, y1, x2, y2), l|
+    turn = -l.angle * Math::PI / 180; long = l.zoom_x * l.bitmap.width
+    ends = [l.x, l.y, l.x + Math.cos(turn) * long, l.y + Math.sin(turn) * long]
+    off << [z, ends] unless ends.zip([x1, y1, x2, y2]).all? { |a, b| (a - b).abs <= 1.5 } && ends.each_slice(2).all? { |a, b| a.between?(-2, 642) && b.between?(-2, 482) }
+  end
+end
+s.instance_variable_set(:@zoom, 2); s.redraw
+check "lines start and end where they should, at every zoom (#{many.inspect})#{off.empty? ? '' : ": #{off.first(3).inspect}"}", off.empty? && many[0] > 100
+pairs = W::EXITS.map { |id, l| l.map { |e| [id, e[2]].sort } }.flatten(1).uniq.select { |a, b| (W.shown & [a, b]).size == [a, b].uniq.size }
+check "  one for every two areas that lead to each other", iv[:@links].size == pairs.size
 check "opens on where you are", iv[:@picked] == 2 && iv[:@marker].visible
 check "ending areas are hidden", W.shown.none? { |i| A[i].ending } && W.shown.size < A.size
 2000.times { press.call; s.update; break if iv[:@sprites].size == W.shown.size }
@@ -62,6 +79,7 @@ check "Q and W zoom", lo == 0 && iv[:@zoom] == Scene_WorldMap::ZOOMS.size - 1
 have = File.exist?('Graphics/Tilesets') || Dir[File.join(GFX, 'Tilesets', '*')].any?
 if have
   press.call(:C); s.update; press.call
+  check "no lines over the close-up", iv[:@lines].none? { |l| l.visible }
   5000.times { s.update; break if iv[:@painter].done? }
   check "the close-up gets finished", iv[:@painter].done? && iv[:@close].visible && !iv[:@under].visible
   mx, my = iv[:@marker].x + 8, iv[:@marker].y + 8
@@ -73,7 +91,7 @@ if have
     ok = false if (a.width * t >= 640 && (x > 1 || x2 < 639)) || (a.height * t >= 424 && (y > 29 || y2 < 451)) }
   check "moving around never leaves the area", ok
   press.call(:B); s.update; press.call
-  check "Esc goes back to the whole map", iv[:@painter].nil? && iv[:@picked] == 2
+  check "Esc goes back to the whole map", iv[:@painter].nil? && iv[:@picked] == 2 && iv[:@lines].any? { |l| l.visible }
 else
   puts "        close-up not tested: no Graphics/Tilesets here"
 end
@@ -82,12 +100,13 @@ e = W::ITEMS[2].map { |i| i[2] }.find { |i| W.item_state(2, i) == :left }; $game
 check "taking something ticks it off", W.items(2).count { |i| !i[3] } == n - 1 && s.count_text(2) == "#{n - 1} of #{all} items left"
 (id, e), sw = W::TAKEN.first; was = W.item_state(id, e); $game_switches[sw] = true
 check "so do the ones the game ticks with a switch", was != :done && W.item_state(id, e) == :done
-s.terminate
+all = iv[:@lines]; s.terminate
+check "closing it leaves no lines behind", all.size > 0 && all.all? { |l| l.disposed? }
 $game_map.setup(48); s = open.call
 check "on the way to an ending, its areas show", W.shown.size == A.size && iv
 $game_map.setup(100); s2 = open.call; s2.update
 check "somewhere that isn't on the map: no marker, no crash", W.here.nil? && !s2.instance_variable_get(:@marker).visible
 s2.terminate
 $game_map.setup(2); n = $BITMAPS.size; s3 = open.call; s3.update
-check "opened again: the small pictures are still there", $BITMAPS.size - n <= 4 && s3.instance_variable_get(:@sprites).size == W.shown.size
+check "opened again: the small pictures are still there", $BITMAPS.size - n <= 5 && s3.instance_variable_get(:@sprites).size == W.shown.size
 finish

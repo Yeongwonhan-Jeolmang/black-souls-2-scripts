@@ -30,7 +30,9 @@ _fonts, _files = {}, {}
 def font(size):
     if size not in _fonts:
         _fonts[size] = ImageFont.truetype(
-            FONTS[0], max(int(round(size * 0.9)), 1), layout_engine=ImageFont.Layout.BASIC
+            FONTS[0],
+            max(int(round(size * 0.9)), 1),
+            layout_engine=ImageFont.Layout.BASIC,
         )
     return _fonts[size]
 
@@ -242,6 +244,14 @@ for path in FILES:
         if o["kind"] == "window":
             box, down = window(o, pictures)
             layer.paste(box, (int(o["x"]), int(o["y"]) + down))
+        elif o.get("angle"):  # turned around its origin
+            pic = sprite(o, pictures)
+            layer = Image.new("RGBA", (1280 * 2, 1280 * 2))
+            ox, oy = o["ox"] * o["zx"], o["oy"] * o["zy"]
+            layer.paste(pic, (1280 - int(ox), 1280 - int(oy)))
+            layer = layer.rotate(o["angle"], center=(1280, 1280))
+            x, y = 1280 - int(o["x"]), 1280 - int(o["y"])
+            layer = layer.crop((x, y, x + im.width, y + im.height))
         else:
             layer.paste(
                 sprite(o, pictures),

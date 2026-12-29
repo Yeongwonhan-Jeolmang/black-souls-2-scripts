@@ -56,6 +56,23 @@ check "#{n} exits lead where the game's own events go#{wrong.empty? ? '' : ": #{
 (1..1100).each { |i| $game_switches[i] = false }; [11, 34, 41, 866, 881, 885, 888].each { |i| $game_variables[i] = 0 }; [47, 68, 71].each { |i| $game_party.lose_item($data_items[i], 9) }
 $game_variables[38] = 100; $game_self_switches.instance_variable_set(:@data, {})
 
+# The tests' own walk takes a shortcut where there's no region. It has to
+# agree with the game about every step.
+srand 9; steps = 0; wrong = []
+R::REACH.keys.map(&:first).uniq.each do |m|
+  $game_map.setup(m); $game_map.instance_variable_set(:@events, {}); w = $game_map.width
+  60.times do
+    x, y, d = rand(w), rand($game_map.height), [2, 4, 6, 8].sample
+    nx, ny = $game_map.round_x_with_direction(x, d), $game_map.round_y_with_direction(y, d)
+    next if !$game_map.valid?(nx, ny) || $game_map.region_id(x, y) != 0 || $game_map.region_id(nx, ny) != 0
+    next if [$game_map.boat, $game_map.ship].any? { |v| v.pos_nt?(nx, ny) }
+    steps += 1; $game_player.keep_region = nil
+    mine = open_ways(x + y * w)[d / 2 - 1] == 1 && open_ways(nx + ny * w)[4 - d / 2] == 1
+    wrong << [m, x, y, d] if mine != $game_player.passable?(x, y, d)
+  end
+end
+check "the tests' own walk agrees with the game about #{steps} steps#{wrong.empty? ? '' : ": #{wrong.size} #{wrong.first(4).inspect}"}", wrong.empty? && steps > 5000
+
 goto([2, 24, 57])
 k = R.route([:zone, "Prostitute's Hut"])
 check "a locked door is named (#{k[2].inspect})", k[0] == :closed && k[2][1, 2] == ["Brothel Street", "you need Master Key"]

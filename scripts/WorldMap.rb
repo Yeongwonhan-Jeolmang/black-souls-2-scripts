@@ -1707,6 +1707,7 @@ class Scene_WorldMap < Scene_MenuBase
   ZOOMS = [0.52, 1.1, 2.0, 3.4]     # pixels per world unit
   AREA_ZOOMS = [8, 16, 32]          # pixels per tile in the close-up
   PICTURE_TIME = 0.008              # seconds of making small pictures per frame
+  LINE  = 16                        # length of the strip lines are made of
 
   def start
     super
@@ -1717,6 +1718,10 @@ class Scene_WorldMap < Scene_MenuBase
     @frame  = 0
     @small  = WorldMap.pictures
     @sprites = {}
+    @links = links
+    @lines = []
+    @strip = Bitmap.new(LINE, 2)
+    @strip.fill_rect(0, 0, LINE, 2, Color.new(255, 200, 90))
     @back = Sprite.new
     @back.bitmap = Bitmap.new(Graphics.width, Graphics.height)
     @back.bitmap.fill_rect(0, 0, Graphics.width, Graphics.height, Color.new(16, 16, 22))
@@ -1735,10 +1740,26 @@ class Scene_WorldMap < Scene_MenuBase
 
   def area(id = @picked); WorldMap.areas[id]; end
 
+  # Which areas have a line between them, and where it starts and ends.
+  def links
+    here, drawn = {}, {}
+    @shown.each { |id| here[id] = true }
+    @shown.map { |id|
+      (WorldMap::EXITS[id] || []).map { |x, y, to, tx, ty|
+        pair = [[id, to].min, [id, to].max]
+        next if !here[to] || drawn[pair]
+        drawn[pair] = true
+        [id, x, y, to, tx, ty]
+      }
+    }.flatten(1).compact
+  end
+
   def terminate
     super
     close_area
     @sprites.values.each { |s| s.dispose }
+    @lines.each { |s| s.dispose }
+    @strip.dispose
     @making[1].bitmap.dispose if @making
     [@back, @canvas, @marker, @bars].each { |s| s.bitmap.dispose; s.dispose }
   end
@@ -1864,16 +1885,7 @@ class Scene_WorldMap < Scene_MenuBase
     z = ZOOMS[@zoom]
     seen = @shown.select { |id| visible?(area(id)) }
     seen.each { |id| frame(b, id, id == @picked) }
-    drawn = {}
-    @shown.each do |id|
-      (WorldMap::EXITS[id] || []).each do |x, y, to, tx, ty|
-        next unless @shown.include?(to)
-        pair = [[id, to].min, [id, to].max]
-        next if drawn[pair]
-        drawn[pair] = true
-        line(b, *(spot(id, x, y) + spot(to, tx, ty)))
-      end
-    end
+    draw_lines
     labels(b, seen, z)
     mark_souls(b)
     mark_player
@@ -1902,28 +1914,49 @@ class Scene_WorldMap < Scene_MenuBase
     b.fill_rect(x + w, y, t, h, color)
   end
 
-  def line(b, x1, y1, x2, y2)
-    w, h = Graphics.width, Graphics.height
-    return if [x1, x2].max < 0 || [x1, x2].min > w || [y1, y2].max < 0 || [y1, y2].min > h
-    steps = [(x2 - x1).abs, (y2 - y1).abs].max.ceil
-    steps = 1 if steps < 1
-    color = Color.new(255, 200, 90, 230)
-    from  = nil      # dots next to each other on one row are drawn in one go
-    last  = row = 0
-    (0..steps).each do |i|
-      x = x1 + (x2 - x1) * i / steps
-      y = y1 + (y2 - y1) * i / steps
-      next if x < 0 || y < 0 || x > w || y > h
-      x, y = x.to_i, y.to_i
-      if from && y == row && (x - last).abs <= 1
-        last = x
-        next
+  # The lines between areas are sprites, a short strip stretched and turned:
+  # moving them is much quicker than drawing them again.
+  def draw_lines
+    @lines_used = 0
+    @links.each { |id, x, y, to, tx, ty| line(*(spot(id, x, y) + spot(to, tx, ty))) }
+    @lines[@lines_used..-1].each { |s| s.visible = false }
+  end
+
+  def line(x1, y1, x2, y2)
+    x1, y1, x2, y2 = on_the_screen(x1, y1, x2, y2)
+    return unless x1
+    s = @lines[@lines_used] ||= new_line
+    @lines_used += 1
+    dx, dy = x2 - x1, y2 - y1
+    s.x, s.y  = x1.round, y1.round
+    s.zoom_x  = [Math.sqrt(dx * dx + dy * dy), 1].max / LINE.to_f
+    s.angle   = -Math.atan2(dy, dx) * 180 / Math::PI   # counterclockwise
+    s.visible = true
+  end
+
+  def new_line
+    s = Sprite.new
+    s.bitmap  = @strip
+    s.oy      = 1
+    s.z       = 215
+    s.opacity = 230
+    s
+  end
+
+  # The part of a line that's on the screen, or nil.
+  def on_the_screen(x1, y1, x2, y2)
+    dx, dy = x2 - x1, y2 - y1
+    from, to = 0.0, 1.0
+    [[-dx, x1], [dx, Graphics.width - x1], [-dy, y1], [dy, Graphics.height - y1]].each do |d, room|
+      if d == 0
+        return nil if room < 0
+      elsif d < 0
+        from = [from, room / d.to_f].max
+      else
+        to = [to, room / d.to_f].min
       end
-      b.fill_rect([from, last].min, row, (last - from).abs + 2, 2, color) if from
-      from = last = x
-      row = y
     end
-    b.fill_rect([from, last].min, row, (last - from).abs + 2, 2, color) if from
+    from > to ? nil : [x1 + dx * from, y1 + dy * from, x1 + dx * to, y1 + dy * to]
   end
 
   def labels(b, ids, z)
@@ -2032,7 +2065,7 @@ class Scene_WorldMap < Scene_MenuBase
   def open_area
     a = area
     @painter = AreaPainter.new(@picked, a)
-    @sprites.values.each { |s| s.visible = false }
+    (@sprites.values + @lines).each { |s| s.visible = false }
     @under = Sprite.new      # the small picture, until the real one is done
     @under.bitmap = @small[@picked] ||= WorldMap.small_picture(a)
     @under.z = 208

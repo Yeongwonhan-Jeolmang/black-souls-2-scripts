@@ -66,6 +66,20 @@ def walkable?(i)
   R::EXITS[i][1].any? { |t| seen[t] }
 end
 
+# Which ways out of a tile are open, a bit for each: what Game_Map#check_passage
+# answers for all four directions, from one look at the tile. Kept for a map.
+def open_ways(i)
+  map = $game_map
+  flags = map.tileset.flags
+  map.all_tiles(i % map.width, i / map.width).each do |tile|
+    flag = flags[tile]
+    return ~flag & 15 if flag & 0x10 == 0   # else it's drawn above you
+  end
+  0
+end
+
+# Everywhere you can walk to from a tile. Where a region is involved, the game
+# itself is asked; everywhere else (nearly always) the tiles decide.
 def flood(start)
   me, map = $game_player, $game_map
   exits = {}; R::EXITS.each { |e| e[1].each { |t| exits[t] = true } if e[0] == map.map_id }
@@ -73,16 +87,25 @@ def flood(start)
   seen  = { start => true }; todo = [[*start, nil]]; been = { todo[0] => true }
   add   = lambda { |x, y, keep| s = [x, y, keep]; (been[s] = true; seen[[x, y]] = true; todo << s) unless been[s] }
   events = map.instance_variable_get(:@events); map.instance_variable_set(:@events, {})   # nobody stands in the way
+  w      = map.width
+  ways   = Hash.new { |h, i| h[i] = open_ways(i) }
+  boats  = [map.boat, map.ship].select { |v| v.pos_nt?(v.x, v.y) }.map { |v| [v.x, v.y] }
   todo.each do |x, y, keep|     # grows while it runs
     (leaps[[x, y]] || []).each { |a, b| add[a, b, nil] if map.valid?(a, b) }
+    here = map.region_id(x, y)
     [2, 4, 6, 8].each do |d|
       nx, ny = map.round_x_with_direction(x, d), map.round_y_with_direction(y, d)
       next unless map.valid?(nx, ny)
-      if exits[[nx, ny]] || leaps[[nx, ny]] then exits[[nx, ny]] ? seen[[nx, ny]] = true : add[nx, ny, nil]; next unless leaps[[nx, ny]] end
-      me.keep_region = keep
-      if me.passable?(x, y, d)
-        cross = KURE::RegionPass::CROSS_Region.include?(map.region_id(nx, ny))
-        add[nx, ny, cross ? me.keep_region : nil]
+      to = [nx, ny]
+      if exits[to] || leaps[to] then exits[to] ? seen[to] = true : add[nx, ny, nil]; next unless leaps[to] end
+      there = map.region_id(nx, ny)
+      if here == 0 && there == 0
+        next if seen[to] && been[[nx, ny, nil]]
+        next unless ways[x + y * w][d / 2 - 1] == 1 && ways[nx + ny * w][4 - d / 2] == 1 && !boats.include?(to)
+        add[nx, ny, nil]
+      else
+        me.keep_region = keep
+        add[nx, ny, KURE::RegionPass::CROSS_Region.include?(there) ? me.keep_region : nil] if me.passable?(x, y, d)
       end
     end
   end

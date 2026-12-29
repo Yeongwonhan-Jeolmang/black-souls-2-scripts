@@ -17,6 +17,7 @@ want = Cfg::SLOT_NAMES - ['Mod Menu'] + ['Hotkeys']
 check "menu lists everything#{(want - by.keys).empty? ? '' : ': missing ' + (want - by.keys).inspect}", by.keys.sort == want.sort
 check "nothing is marked as not installed", by.values.all?(&:available?)
 keys = { 'God Mode' => 'F7', 'One-Hit Kill' => 'F8', 'Stealth Mode' => 'F4', 'Item Giver' => 'F3', 'Soul Editor' => 'Shift+F11', 'Bonfire Teleport' => 'F11', 'Loadouts' => 'T', 'Enemy Weaknesses' => 'I',
+         'Quest Tracker' => 'Shift+F3', 'Boss Tracker' => 'Shift+F8', 'Ending Tracker' => 'Shift+F7', 'Chest Finder' => 'F6', 'World Map' => 'N', 'Route Finder' => 'R', 'Exit Labels' => nil, 'Choice Notes' => nil, 'No H-Scenes' => nil,
          'Message Backlog' => 'L', 'Keep Souls' => nil, 'Always Escape' => nil, 'Infinite Flasks' => nil, 'Infinite Items' => nil, 'Turn Order' => nil }
 check "each row shows its hotkey", keys.all? { |l, k| by[l].key == k }
 

@@ -39,6 +39,41 @@ names.each_with_index do |n, i|
   check "  Enter opens #{n}", !SceneManager.scene.equal?(s) && !on_map?
 end
 
+# Route Finder
+$game_map.setup(2); $game_player.moveto(24, 57); RouteFinder.origin = nil; RouteFinder.guide = nil
+s = show(Scene_RouteFinder); key(:DOWN, :DOWN); t = win(s, :@list_window).target; key(:C)
+check "Route Finder: Enter picks #{RouteFinder.target_name(t)} and closes", RouteFinder.guide == t && on_map?
+g = RouteGuide.new; g.update
+check "  then the arrow and the line are on the map (#{win(g, :@text)})", win(g, :@arrow).visible && win(g, :@line).visible && win(g, :@text).include?(RouteFinder.target_name(t))
+s = show(Scene_RouteFinder)
+check "  opened again, it's on the same place", win(s, :@list_window).target == t
+key(:C); check "  Enter there stops it", RouteFinder.guide.nil? && !on_map?
+[[:RIGHT, :f], [:RIGHT, :b], [:LEFT, :f]].each do |k, page|
+  key(k); check "  #{k} turns to page #{page}", win(s, :@list_window).target[0] == page
+end
+key(:DOWN); t = win(s, :@list_window).target; key(:C)
+check "  Enter works on the bonfires page", RouteFinder.guide == t && on_map?
+s = show(Scene_RouteFinder); key(:B); check "  Esc closes it", on_map? && RouteFinder.guide == t
+RouteFinder.guide = nil
+
+# World Map
+s = show(Scene_WorldMap); 60.times { s.update }
+key(:RIGHT, :C); id = win(s, :@picked); key(:C)
+check "World Map: Right, Enter, Enter guides you to #{WorldMap.areas[id].name}", on_map? && RouteFinder.guide == [:zone, RouteFinder.zone(id)]
+RouteFinder.guide = nil
+
+# Trackers
+{ Scene_BossTracker => :@bosses, Scene_QuestTracker => :@rows }.each do |klass, list|
+  s = show(klass); w = win(s, :@list_window); first = win(w, list); key(:DOWN, :C, :RIGHT)
+  check "#{klass}: Right turns the page, also after Enter", win(w, list) != first && w.index == 0
+  key(:DOWN); check "  Down moves", w.index == 1
+  key(:B); check "  Esc closes it", on_map?
+end
+s = show(Scene_ChestFinder); was = win(s, :@hiding); key(:A); check "Chest Finder: Shift hides what's cleared", win(s, :@hiding) != was
+key(:B); check "  Esc closes it", on_map?
+s = show(Scene_EndingTracker); key(:DOWN, :DOWN); check "Ending Tracker: Down moves", win(s, :@list_window).index == 2
+key(:B); check "  Esc closes it", on_map?
+
 # Item Giver, Soul Editor, Bonfire Teleport
 s = show(Scene_ItemGiver); key(:DOWN, :C, :DOWN, :C); item = win(s, :@list_window).item; n = win(s, :@number_window); n.openness = 255
 had = $game_party.item_number(item); key(:UP, :C)

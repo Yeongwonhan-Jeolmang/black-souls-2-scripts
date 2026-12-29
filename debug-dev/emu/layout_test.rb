@@ -24,6 +24,57 @@ l = s.instance_variable_get(:@list)
 ModMenu.entries.each_with_index { |e, i| l.select(i); tight("Mod Menu help, #{e.label}") }
 ModMenu.entries.each_with_index { |e, i| next if e.options.empty?; l.select(i); s.on_options; o = s.instance_variable_get(:@options); e.options.each_index { |k| o.select(k); tight("options of #{e.label}") }; s.on_options_close }
 s = open_scene(Scene_BonfireTeleport); tight("Bonfire Teleport")
+
+# Every line the trackers can show, in many states of the story.
+srand 6
+fits = lambda { |klass, what| $WINDOWS.select { |w| !w.disposed? && w.contents }.each { |w| w.contents.ops.each { |o|
+  next unless o[0] == 'text' && o[5].strip.size > 0
+  ($BAD[klass] ||= {})["#{what}: #{o[5]} (#{o[11]} in #{o[3]})"] = 1 if o[11] > o[3] * 1.05
+  ($BAD[klass] ||= {})["#{what}: #{o[5]} is cut off"] = 1 if o[2] + o[4] > w.contents.height } } }
+$BAD = {}
+was = $game_switches.instance_variable_get(:@data).dup
+12.times do |n|
+  (100..1050).each { |i| $game_switches[i] = n > 0 && rand < [0.05, 0.3, 0.7][n % 3] }
+  [11, 34, 60, 66, 67, 68, 69, 70, 71, 72, 74, 75, 81, 88, 100].each { |i| $game_variables[i] = n == 0 ? 0 : rand(13) }
+  $game_variables[38] = [100, 0, 30][n % 3]; $game_switches[14] = n % 3 == 1; $game_switches[20] = false
+  s = open_scene(Scene_QuestTracker); w = s.instance_variable_get(:@list_window)
+  tabs = QuestTracker::TABS.map { |label, t| [label, QuestTracker.rows(t)] }
+  tabs << ["Every warning", QuestTracker::WARNINGS.map { |x| [x.title, "Later", :plain, x.text] }] if n == 0
+  tabs.each do |label, rows|
+    w.instance_variable_set(:@rows, rows); w.create_contents; w.refresh
+    rows.each_index { |k| w.select(k); w.update_help; fits.call(:quest, label) }
+  end
+  s = open_scene(Scene_BossTracker); w = s.instance_variable_get(:@list_window)
+  BossTracker::BOSSES.each { |page, bosses| w.bosses = bosses; bosses.each_index { |k| w.select(k); w.update_help; fits.call(:boss, bosses[k].name) } }
+  s = open_scene(Scene_EndingTracker); w = s.instance_variable_get(:@list_window)
+  w.item_max.times { |k| w.select(k); fits.call(:ending, "line #{k + 1}") }
+end
+$game_switches.instance_variable_set(:@data, was); $game_variables[38] = 100; $game_variables[60] = 0
+{ :quest => "Quest Tracker", :boss => "Boss Tracker", :ending => "Ending Tracker" }.each do |k, name|
+  bad = ($BAD[k] || {}).keys
+  check "#{name}: every line fits in 12 states of the story#{bad.empty? ? '' : ": #{bad.size} " + bad.first(8).join(' | ')}", bad.empty?
+end
+s = open_scene(Scene_ChestFinder); tight("Chest Finder")
+w = s.instance_variable_get(:@list_window)
+w.item_max.times { |k| w.select(k); w.update_help; tight("Chest Finder line #{k + 1}") }
+$game_map.setup(2); $game_player.moveto(24, 57); RouteFinder.origin = nil
+s = open_scene(Scene_RouteFinder); w = s.instance_variable_get(:@list_window); pg = s.instance_variable_get(:@pages_window)
+[:zone, :f, :b].each do |page|
+  pg.select_symbol(page); s.show; tight("Route Finder, #{page}")
+  w.item_max.times { |k| w.select(k); w.update_help; tight("Route Finder #{RouteFinder.target_name(w.target)}")
+    d = s.instance_variable_get(:@details_window); check "Route Finder #{RouteFinder.target_name(w.target)}: details too long", false if d.instance_variable_get(:@line_y) > d.contents_height }
+end
+# From a bonfire you can't walk back from, there's more to say.
+$game_map.setup(101); $game_player.moveto(21, 21); $game_switches[130] = true
+s = open_scene(Scene_RouteFinder); w = s.instance_variable_get(:@list_window)
+w.item_max.times { |k| w.select(k); w.update_help; tight("Route Finder #{RouteFinder.target_name(w.target)}, from the library") }
+$game_map.setup(2); $game_player.moveto(24, 57)
+s = open_scene(Scene_WorldMap)
+bad = WorldMap.shown.map { |id|
+  s.instance_variable_set(:@picked, id); s.redraw
+  s.instance_variable_get(:@bars).bitmap.ops.select { |o| o[0] == 'text' && o[11] > o[3] * 1.05 }.map { |o| o[5] }
+}.flatten.uniq
+check "World Map: text fits#{bad.empty? ? '' : ': ' + bad.join(' | ')}", bad.empty?
 MessageBacklog.log.clear; MessageBacklog.add(:say, "Duchess Margaret von Tyrol", ["A line " * 30], "", 0); MessageBacklog.add(:choice, nil, ["Yes"], "", 0)
 names = $data_weapons.compact.select { |x| !x.name.empty? && $game_party.members[0].equippable?(x) }.sort_by { |x| -x.name.size }
 rings = $data_armors.compact.select { |x| x.etype_id == 4 && !x.name.empty? }.sort_by { |x| -x.name.size }
@@ -33,6 +84,9 @@ s = open_scene(Scene_ModMenu); l = s.instance_variable_get(:@list)
 ModSettings.set(:mm_preset_1, ModMenu.now(ModMenu.entries)); ModSettings.set(:mm_preset_undo, ModMenu.now(ModMenu.entries))
 (ModMenu::GROUPS.size + 2).times { s.turn(1); l.item_max.times { |i| l.select(i); tight("Mod Menu page #{s.instance_variable_get(:@page)}, #{l.entry.label}") } }
 l.select(l.entries.index { |e| e.label == "My preset 1" }); s.on_options; tight("Mod Menu, own preset"); s.on_options_close
+$game_system.instance_variable_set(:@route_guide, [:item, 2, 26, 5, 5]); $game_switches[69] = true; $game_variables[19] = 9_999_999; $game_variables[21] = 325; $game_variables[22] = $game_variables[23] = 5
+s = open_scene(Scene_RouteFinder); tight("Route Finder with every page")
+s.instance_variable_get(:@pages_window).select_symbol(:souls); s.show; tight("Route Finder, lost souls"); RouteFinder.guide = nil; $game_switches[69] = false
 s = open_scene(Scene_Loadouts); w = s.instance_variable_get(:@list_window)
 5.times { |i| w.select(i); s.update; tight("Loadouts #{i + 1}") }
 $game_party.gain_item(names[0], 1)

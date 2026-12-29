@@ -34,7 +34,7 @@ module Snapshot
   def self.sprite(s)
     r = s.src_rect.to_a
     r = [0, 0, s.bitmap.width, s.bitmap.height] if r[2] <= 0 || r[3] <= 0
-    { kind: 'sprite', name: s.class.name, ox: s.ox, oy: s.oy, zx: s.zoom_x || 1, zy: s.zoom_y || 1, opacity: s.opacity, src: r, mirror: !!s.mirror, blend: s.blend_type.to_i,
+    { kind: 'sprite', name: s.class.name, ox: s.ox, oy: s.oy, zx: s.zoom_x || 1, zy: s.zoom_y || 1, opacity: s.opacity, src: r, mirror: !!s.mirror, angle: s.angle.to_f, blend: s.blend_type.to_i,
       bitmap: bitmap(s.bitmap) }.merge(place(s))
   end
 
