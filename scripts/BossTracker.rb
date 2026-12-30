@@ -33,7 +33,17 @@
 #
 #  CONTROLS
 #    Left/Right page    Up/Down pick a boss    Shift hide/show beaten
-#    Esc close
+#    Enter am I ready?  Esc close
+#
+#  AM I READY?
+#    Enter on a boss compares it with you as you are now: about how many
+#    turns you need, how hard it hits, what it does after charging, and
+#    whether you should win. It's a guess from averages, for you alone:
+#    companions, critical hits and statuses aren't in it.
+#    Below that is every weapon, item, skill and ring you own that hits one
+#    of its weaknesses, the strongest first.
+#    With the Route Finder mod, Enter there leads you to the boss.
+#    With the Loadouts mod, Shift+T can put your best gear together for it.
 #
 #  INSTALL
 #    Insert a new slot directly ABOVE "Main" (the very last script), and
@@ -374,6 +384,246 @@ module BossTracker
 end
 
 #==============================================================================
+# ** BossFight - about how a fight would go, and what you own that helps
+#
+#    Goes by averages and your own character alone: no critical hits, no
+#    companions, no statuses.
+#==============================================================================
+module BossFight
+  HEROES  = 1..11                                         # the actors that are you
+  FLASK   = 1                                             # Herb Flask: half your HP
+  CHARGES = [31, 32, 33, 34, 35, 36, 50, 51, 136, 213]    # statuses while gathering power
+  CHARGE_SWITCH = 24
+  MOST    = 300                                           # turns; more than that is hopeless
+
+  def self.hero
+    $game_party.members.find { |a| HEROES.include?(a.id) } || $game_party.members[0]
+  end
+
+  # A copy to try things on, as the equipment screen does.
+  def self.copy(actor); Marshal.load(Marshal.dump(actor)); end
+
+  def self.attack?(item)
+    item && item.for_opponent? && [1, 5].include?(item.damage.type)
+  end
+
+  # What one use does on average, misses included.
+  def self.damage(user, item, target)
+    was = target.instance_variable_get(:@damage_rate_penetrate)
+    target.instance_variable_set(:@damage_rate_penetrate, target.create_damage_rate_penetrate(user, item))
+    n  = item.damage.eval(user, target, $game_variables) * target.item_element_rate(user, item)
+    n *= target.pdr if item.physical?
+    n *= target.mdr if item.magical?
+    hits = item.repeats
+    hits *= 1 + user.atk_times_add.to_i if user.actor? && item.id == user.attack_skill_id && item.is_a?(RPG::Skill)
+    [n, 0].max * hits
+  rescue StandardError
+    0
+  ensure
+    target.instance_variable_set(:@damage_rate_penetrate, was)
+  end
+
+  def self.chance(user, item, target)
+    [[target.item_hit(user, item), 0.0].max, 1.0].min * (1.0 - [[target.item_eva(user, item), 0.0].max, 1.0].min)
+  end
+
+  # Skills the actor could use in a fight.
+  def self.skills(actor)
+    ([$data_skills[actor.attack_skill_id]] + actor.skills).uniq.select do |s|
+      attack?(s) && (s.id == actor.attack_skill_id ||
+        (s.occasion < 2 && actor.skill_wtype_ok?(s) && !actor.skill_sealed?(s.id) && !actor.skill_type_sealed?(s.stype_id) && actor.skill_mp_cost(s) <= actor.mmp && actor.skill_tp_cost(s) == 0))
+    end
+  end
+
+  # [skill, average damage] of everything it could use, the strongest first.
+  def self.attacks(actor, foe)
+    skills(actor).map { |s| [s, damage(actor, s, foe) * chance(actor, s, foe)] }.sort_by { |_, n| -n }
+  end
+
+  # How many turns it takes to deal that much, with the best skill that isn't
+  # cooling down and that there's MP for.
+  def self.turns(actor, foe, hp)
+    list  = attacks(actor, foe).select { |_, n| n > 0 }
+    ready = Hash.new(0)
+    mp, n = actor.mmp, 0
+    while hp > 0
+      n += 1
+      return MOST if n >= MOST
+      s, d = list.find { |x, _| ready[x.id] <= n && actor.skill_mp_cost(x) <= mp }
+      next unless s
+      ready[s.id] = n + (s.cool_time || 0)
+      mp -= actor.skill_mp_cost(s)
+      hp -= d
+    end
+    n
+  end
+
+  def self.charged?(action)
+    (action.condition_type == 4 && CHARGES.include?(action.condition_param1)) || (action.condition_type == 6 && action.condition_param1 == CHARGE_SWITCH)
+  end
+
+  # What the enemy does to you: { :turn => average for one of its turns,
+  # :top => [skill, damage], :charged => [skill, damage] }
+  def self.hurts(foe, actor)
+    sum = weight = 0
+    top = charged = nil
+    foe.enemy.actions.each do |a|
+      s = $data_skills[a.skill_id]
+      next unless s
+      n = attack?(s) ? damage(foe, s, actor) : 0
+      if charged?(a)
+        charged = [s, n] if n > 0 && (charged.nil? || n > charged[1])
+        next
+      end
+      sum    += n * (n > 0 ? chance(foe, s, actor) : 0) * a.rating
+      weight += a.rating
+      top = [s, n] if n > 0 && (top.nil? || n > top[1])
+    end
+    each = weight == 0 ? 0 : sum / weight.to_f
+    { :turn => each * (1 + foe.action_plus_set.inject(0) { |r, p| r + p }), :top => top, :charged => charged }
+  end
+
+  # The enemies you fight at the same time, one list for each stage.
+  def self.stages(boss)
+    [boss.enemies.map { |e| e.is_a?(Array) ? e[0] : e }] + boss.refills.map { |id| [id] }
+  end
+
+  Plan = Struct.new(:actor, :hits, :skill, :average, :taken, :top, :charged, :verdict, :flasks)
+
+  # How it would go. actor: you, or a copy with other gear on.
+  def self.plan(boss, actor = hero)
+    p = Plan.new(actor, 0, nil, 0, 0.0, nil, nil)
+    stages(boss).each do |ids|
+      foes = ids.map { |id| Game_Enemy.new(0, id) }
+      hurt = foes.map { |f| hurts(f, actor) }
+      foes.each_with_index do |f, i|
+        n = turns(actor, f, f.mhp)
+        p.hits += n
+        # Everyone who's still standing hits you in the meantime.
+        foes[i..-1].each_with_index { |g, k| p.taken += n * hurt[i + k][:turn] * g.ap_gain_point / actor.ap_gain_point.to_f }
+      end
+    end
+    # Forms it only changes into count for what can hit you.
+    BossTracker.parts(boss).map { |id, _| id }.uniq.each do |id|
+      h = hurts(Game_Enemy.new(0, id), actor)
+      p.top     = h[:top] + [id]     if h[:top] && (p.top.nil? || h[:top][1] > p.top[1])
+      p.charged = h[:charged] + [id] if h[:charged] && (p.charged.nil? || h[:charged][1] > p.charged[1])
+    end
+    p.skill, p.average = attacks(actor, main(boss))[0]
+    p.flasks  = $game_party.item_number($data_items[FLASK])
+    p.verdict = judge(p)
+    p
+  end
+
+  # The form with the most HP.
+  def self.main(boss)
+    stages(boss).flatten.map { |id| Game_Enemy.new(0, id) }.max_by { |e| e.mhp }
+  end
+
+  # A flask costs you a turn, so it gives half your HP less what hits you
+  # meanwhile.
+  def self.judge(p)
+    return :no if p.hits >= MOST
+    hp   = p.actor.mhp
+    turn = p.taken / [p.hits, 1].max
+    heal = [hp * 0.5 - turn, 0].max * p.flasks.to_i
+    return :yes  if p.taken <= hp * 0.8
+    return :heal if p.taken <= (hp + heal) * 0.9
+    p.taken <= (hp + heal) * 1.4 ? :risky : :no
+  end
+
+  # To compare gear with: higher is better.
+  def self.score(boss, actor)
+    deal = take = 0.0
+    stages(boss).flatten.each do |id|
+      f = Game_Enemy.new(0, id)
+      list = attacks(actor, f)
+      # Skills that cool down or cost a lot can't be used every turn.
+      best = list.map { |s, n| [n / (1 + (s.cool_time || 0) * 0.5), actor.skill_mp_cost(s)] }.map { |n, mp| mp == 0 ? n : n * [actor.mmp / (mp * 10.0), 1.0].min }.max || 0
+      share = best / f.mhp
+      deal += share > 0 ? 1.0 / share : 1_000_000.0
+      take += hurts(f, actor)[:turn] * f.ap_gain_point
+    end
+    # Your HP against the damage you'd take in the turns you need.
+    actor.mhp / ([deal, 1.0].max * [take / actor.ap_gain_point, actor.mhp * 0.002].max)
+  end
+
+  #--------------------------------------------------------------------------
+  # * What you own that hits a weakness
+  #--------------------------------------------------------------------------
+  # thing, [element names], how much more, damage (nil: it adds the element to
+  # your attacks), worn now?
+  Tool = Struct.new(:item, :names, :rate, :damage, :worn)
+
+  def self.weak(boss)
+    foes = BossTracker.parts(boss).map { |id, _| id }.uniq.map { |id| Game_Enemy.new(0, id) }
+    list = {}
+    BossTracker::ELEMENTS.each_key { |el| r = foes.map { |f| f.element_rate(el) }.max; list[el] = r if r > 1.0 }
+    list
+  end
+
+  def self.tools(boss)
+    weak = self.weak(boss)
+    return [] if weak.empty?
+    me, foe, found = hero, main(boss), []
+    add = lambda do |item, elements, amount, worn|
+      hit = elements.select { |e| weak[e] }
+      found << Tool.new(item, hit.map { |e| BossTracker::ELEMENTS[e] }.uniq, hit.map { |e| weak[e] }.max, amount && amount.to_i, worn) unless hit.empty?
+    end
+    brings = lambda { |x| x.features.select { |f| f.code == 31 }.map { |f| f.data_id } }
+    try = copy(me)
+    ($game_party.weapons + me.weapons).compact.uniq.each do |w|
+      next unless me.equippable?(w)
+      try.force_change_equip(0, w)
+      s  = $data_skills[try.attack_skill_id]
+      el = s.damage.element_id
+      add[w, el < 0 ? brings[w] : [el], damage(try, s, foe), me.weapons.include?(w)]
+    end
+    ($game_party.armors + me.armors).compact.uniq.each { |a| add[a, brings[a], nil, me.armors.include?(a)] if me.equippable?(a) }
+    known = skills(me)
+    me.skills.each { |s| known.include?(s) ? add[s, [s.damage.element_id], damage(me, s, foe), false] : add[s, lends(s), nil, false] }
+    $game_party.items.each { |i| attack?(i) ? add[i, [i.damage.element_id], damage(me, i, foe), false] : add[i, lends(i), nil, false] }
+    found.sort_by { |t| [t.damage ? 0 : 1, -t.damage.to_i] }
+  end
+
+  # The elements that a resin or a spell adds to your attacks for a while.
+  def self.lends(item)
+    return [] unless item.for_friend?
+    item.effects.select { |e| e.code == 21 && e.data_id > 0 }.map { |e| $data_states[e.data_id].features.select { |f| f.code == 31 }.map { |f| f.data_id } }.flatten
+  end
+
+  #--------------------------------------------------------------------------
+  # * Your best gear against a boss: the piece for each place, in turn, that
+  #   helps the most. Returns the pieces in the order of the places.
+  #--------------------------------------------------------------------------
+  def self.best_gear(boss)
+    me    = hero
+    try   = copy(me)
+    slots = (0...me.equip_slots.size).select { |n| me.equip_change_ok?(n) }
+    owned = ($game_party.weapons + $game_party.armors + me.equips).compact.uniq
+    count = lambda { |x| $game_party.item_number(x) + me.equips.count(x) }
+    now   = score(boss, try)
+    slots.each do |n|
+      worn = try.equips[n]
+      best = worn
+      owned.each do |x|
+        next if x == worn || x.etype_id != me.equip_slots[n] || !me.equippable?(x)
+        others = try.equips.dup
+        others.delete_at(n)
+        next if others.count(x) >= count[x]
+        before = try.equips.dup
+        try.force_change_equip(n, x)
+        s = try.equips[n] == x && (before.each_index.all? { |k| k == n || try.equips[k] == before[k] }) ? score(boss, try) : 0
+        now, best = s, x if s > now * 1.01
+        before.each_index { |k| try.force_change_equip(k, before[k]) unless try.equips[k] == before[k] }
+      end
+      try.force_change_equip(n, best) unless try.equips[n] == best
+    end
+    try
+  end
+end
+
+#==============================================================================
 # ** Window_BossSummary
 #==============================================================================
 class Window_BossSummary < Window_Base
@@ -387,7 +637,7 @@ class Window_BossSummary < Window_Base
     change_color(normal_color)
     draw_text(0, 0, contents_width, line_height, "Beaten #{beaten} / #{total}")
     change_color(system_color)
-    draw_text(0, 0, contents_width - 30, line_height, "Enter: lead me there", 1) if defined?(RouteFinder)
+    draw_text(0, 0, contents_width - 30, line_height, "Enter: am I ready?", 1)
     draw_text(0, 0, contents_width, line_height, hiding ? "Shift: show beaten" : "Shift: hide beaten", 2)
     change_color(normal_color)
   end
@@ -492,6 +742,99 @@ class Window_BossList < Window_Selectable
 end
 
 #==============================================================================
+# ** Window_BossPlan - are you ready for it?
+#==============================================================================
+class Window_BossPlan < Window_Base
+  VERDICTS = {
+    :yes   => ["Ready: you should win this without healing",     [140, 220, 150]],
+    :heal  => ["Possible, but you'll have to heal",              [255, 225, 120]],
+    :risky => ["Risky: more levels or better gear would help",   [255, 190, 100]],
+    :no    => ["Not yet: level up or get better gear first",     [255, 140, 120]],
+  }
+
+  def initialize(boss)
+    super(0, 0, Graphics.width, fitting_height(7))
+    contents.font.size = 20
+    plan = BossFight.plan(boss)
+    me   = plan.actor
+    text, color = VERDICTS[plan.verdict]
+    change_color(system_color)
+    draw_text(0, 0, contents_width, line_height, boss.name)
+    change_color(Color.new(*color))
+    draw_text(0, line_height, contents_width, line_height, text)
+    n = lambda { |x| BossTracker.number(x) }
+    row(2, "You", "Level #{me.level}, #{n[me.mhp]} HP, #{plan.flasks} Herb Flask#{'s' if plan.flasks != 1}")
+    row(3, "Your best", plan.skill && plan.average > 0 ? "#{plan.skill.name}, about #{n[plan.average]}. #{hits(plan)} to win" : "Nothing you have hurts it")
+    row(4, "It does", plan.top ? "Up to #{n[plan.top[1]]} with #{move(plan.top)}. #{takes(me.mhp, plan.top[1])}" : "Hardly anything")
+    if plan.charged
+      open = $data_enemies[plan.charged[2]].actions.any? { |a| BossFight.charged?(a) && a.condition_param1 != 33 }
+      row(5, "Charged", "Up to #{n[plan.charged[1]]} with #{move(plan.charged)}#{open ? '. Use Break then' : ''}")
+    end
+    change_color(normal_color, false)
+    contents.font.size = 16
+    draw_text(0, 6 * line_height, contents_width, line_height, "A guess from averages, for you alone. Companions make it easier.")
+    change_color(normal_color)
+  end
+
+  def hits(plan)
+    plan.hits >= BossFight::MOST ? "Hundreds of turns" : "About #{plan.hits} turn#{'s' if plan.hits != 1}"
+  end
+
+  def move(top)
+    top[0].name.strip.empty? ? "its attack" : top[0].name.sub(/ Enemy\z/, "").squeeze(" ")
+  end
+
+  def takes(hp, damage)
+    k = (hp / damage.to_f).ceil
+    k <= 1 ? "One kills you" : k > 20 ? "Hardly hurts" : "#{k} kill you"
+  end
+
+  def row(i, label, text)
+    change_color(system_color)
+    draw_text(0, i * line_height, 90, line_height, label)
+    change_color(normal_color)
+    draw_text(90, i * line_height, contents_width - 90, line_height, text)
+  end
+end
+
+#==============================================================================
+# ** Window_BossTools - what you own that hits its weakness
+#==============================================================================
+class Window_BossTools < Window_Selectable
+  def initialize(boss, y)
+    @weak  = BossFight.weak(boss)
+    @tools = BossFight.tools(boss)
+    super(0, y, Graphics.width, Graphics.height - y - fitting_height(1))
+    refresh
+    select(0)
+  end
+
+  def item_max; @tools && !@tools.empty? ? @tools.size : 1; end
+
+  def draw_item(i)
+    rect = item_rect_for_text(i)
+    contents.font.size = 20
+    if @tools.empty?
+      change_color(normal_color, false)
+      draw_text(rect, @weak.empty? ? "It has no weakness" : "You have nothing that hits its weakness (#{@weak.keys.map { |e| BossTracker::ELEMENTS[e] }.join(', ')})")
+      return change_color(normal_color)
+    end
+    t = @tools[i]
+    draw_icon(t.item.icon_index, rect.x, rect.y)
+    change_color(t.worn ? Color.new(140, 220, 150) : normal_color)
+    count = t.item.is_a?(RPG::Item) ? " ×#{$game_party.item_number(t.item)}" : t.worn ? " (on)" : ""
+    draw_text(rect.x + 28, rect.y, 250, rect.height, t.item.name + count)
+    change_color(system_color)
+    names = "#{t.names.join(', ')} ×#{(t.rate * 100).round / 100.0}".sub(/\.0\z/, "")
+    contents.font.size -= 1 while contents.font.size > 12 && text_size(names).width > 180
+    draw_text(rect.x + 284, rect.y, 180, rect.height, names)
+    contents.font.size = 20
+    change_color(normal_color)
+    draw_text(rect, t.damage ? "about #{BossTracker.number(t.damage)}" : "adds to attacks", 2)
+  end
+end
+
+#==============================================================================
 # ** Scene_BossTracker
 #==============================================================================
 class Scene_BossTracker < Scene_MenuBase
@@ -509,9 +852,35 @@ class Scene_BossTracker < Scene_MenuBase
     @list_window.viewport = @viewport
     @list_window.help_window = @details_window
     @list_window.set_handler(:cancel, method(:return_scene))
-    @list_window.set_handler(:ok,     method(:lead_there)) if defined?(RouteFinder)
+    @list_window.set_handler(:ok,     method(:look))
     @hiding = false
     show
+    @list_window.activate
+  end
+
+  # The page about this boss, over the list.
+  def look
+    boss = @list_window.boss
+    return @list_window.activate unless boss
+    @plan_window  = Window_BossPlan.new(boss)
+    @tools_window = Window_BossTools.new(boss, @plan_window.height)
+    @hint_window  = Window_Help.new(1)
+    @hint_window.y = Graphics.height - @hint_window.height
+    target = BossTracker.route_target(boss)
+    @hint_window.set_text(target ? "Enter: lead me there   Esc: back" : "Esc: back")
+    [@plan_window, @tools_window, @hint_window].each { |w| w.viewport = @viewport; w.z = 200 }
+    @tools_window.set_handler(:cancel, method(:look_back))
+    @tools_window.set_handler(:ok,     method(:lead_there))
+    [@summary_window, @pages_window, @list_window, @details_window].each { |w| w.hide }
+    @pages_window.deactivate
+    @tools_window.activate
+  end
+
+  def look_back
+    [@plan_window, @tools_window, @hint_window].each { |w| w.dispose }
+    @plan_window = @tools_window = @hint_window = nil
+    [@summary_window, @pages_window, @list_window, @details_window].each { |w| w.show }
+    @pages_window.activate
     @list_window.activate
   end
 
@@ -522,7 +891,7 @@ class Scene_BossTracker < Scene_MenuBase
       SceneManager.goto(Scene_Map)
     else
       Sound.play_buzzer
-      @list_window.activate
+      @tools_window.activate
     end
   end
 
@@ -535,7 +904,7 @@ class Scene_BossTracker < Scene_MenuBase
 
   def update
     super
-    return if scene_changing?
+    return if scene_changing? || @plan_window
     if Input.trigger?(:A)   # :A is Shift
       Sound.play_cursor
       @hiding = !@hiding

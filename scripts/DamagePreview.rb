@@ -11,12 +11,20 @@
 #    The same for healing: how much HP or MP it gives, and how much of that
 #    would be wasted.
 #
+#    While you choose what to do, a line shows the strongest attack the
+#    enemies can do next, what it would do to you and how many of those you
+#    can take. If you can't take it, heal, guard or dodge.
+#
 #  GOOD TO KNOW
 #    - It uses the game's own numbers: the skill's formula, weaknesses,
 #      defense, buffs and guarding. "240-360" is the lowest and highest it
 #      can do. Critical hits do three times that.
 #    - It goes by how things are now. Your enemies may act, guard or change
-#      before you hit, and a boss with another form isn't done yet.
+#      before you hit. If killing this form of a boss brings out the next
+#      one, it says so.
+#    - The enemies' strongest attack is the most it can do without a critical
+#      hit. Only attacks they can choose on their next turn count, so a big
+#      one shows up once they're charging it.
 #
 #  INSTALL
 #    Insert a new slot directly ABOVE "Main" (the very last script), and
@@ -34,6 +42,7 @@ module DamagePreview
   AREA    = true   # also for attacks on all enemies, in the skill list
   CHANCES = true   # the chance to hit and to do a critical hit
   HEALING = true   # also for healing
+  DANGER  = true   # the strongest attack the enemies can do next
 
   #============================================================================
   # End of settings. Nothing below needs editing.
@@ -138,8 +147,97 @@ module DamagePreview
     elsif n.cri > 0 && n.crit * n.hits >= hp
       return ["Only a critical hit can kill it", :maybe]
     end
-    turns = (hp / ((low + high) / 2.0)).ceil
-    ["Won't kill it: it takes about #{turns > 99 ? 'a hundred or more' : turns}", :none]
+    turns = [(hp / ((low + high) / 2.0)).ceil, 2].max
+    ["Won't kill it: it takes about #{turns > 99 ? 'a hundred or more' : turns} of these", :none]
+  end
+
+  #--------------------------------------------------------------------------
+  # * Another form after this one? The battle's own events change the enemy
+  #   and heal it once its HP is gone.
+  #--------------------------------------------------------------------------
+  def self.next_form?(target)
+    return false unless target.enemy? && $game_troop.members[target.index].equal?(target)
+    $game_troop.troop.pages.any? do |page|
+      c = page.condition
+      next false unless c.enemy_valid && c.enemy_index == target.index && c.enemy_hp <= 1
+      changes?(page.list, target)
+    end
+  end
+
+  # Would these commands change and heal it? Goes by how things are now.
+  def self.changes?(list, target)
+    turned = healed = false
+    skip = nil      # inside the half of a condition that doesn't run
+    took = {}
+    list.each_with_index do |c, i|
+      skip = nil if skip && c.indent <= skip
+      next if skip
+      p = c.parameters
+      case c.code
+      when 111
+        took[c.indent] = true?(list, i)
+        skip = c.indent unless took[c.indent]
+      when 411 then skip = c.indent if took[c.indent]
+      when 336 then turned ||= p[0] == target.index && p[1] != target.enemy_id
+      when 334 then healed ||= [-1, target.index].include?(p[0])
+      end
+    end
+    turned && healed
+  end
+
+  # The game itself answers, except for scripts.
+  def self.true?(list, i)
+    return false if list[i].parameters[0] == 12
+    ask = Game_Interpreter.new
+    { :@map_id => 0, :@event_id => 0, :@list => [list[i], list[-1]], :@index => 0,
+      :@indent => list[i].indent, :@params => list[i].parameters }.each { |n, v| ask.instance_variable_set(n, v) }
+    ask.command_111
+    ask.instance_variable_get(:@branch)[list[i].indent] ? true : false
+  end
+
+  #--------------------------------------------------------------------------
+  # * The strongest attack the enemies can do next
+  #--------------------------------------------------------------------------
+  # The skills an enemy can choose on its next turn, the way the game picks
+  # them: only those rated close to the best one. Whether a skill's turn has
+  # come may have changed by then, so those all count.
+  def self.moves(foe)
+    sure, maybe = [], []
+    foe.enemy.actions.each do |a|
+      skill = $data_skills[a.skill_id]
+      next unless skill && foe.usable?(skill)
+      if a.condition_type == 1 then maybe << a
+      elsif foe.conditions_met?(a) then sure << a
+      end
+    end
+    best = sure.map { |a| a.rating }.max || 0
+    (sure + maybe).select { |a| a.rating > best - 3 }.map { |a| $data_skills[a.skill_id] }.uniq
+  end
+
+  # [enemy, skill, damage], or nil if nothing would hurt.
+  def self.strongest(user)
+    return nil if defined?(GodMode) && GodMode.protects?(user)
+    best = nil
+    $game_troop.alive_members.select { |e| e.movable? }.each do |foe|
+      moves(foe).each do |skill|
+        next unless attack?(skill)
+        n = numbers(foe, skill, user) rescue next
+        sum = n.high * n.hits
+        best = [foe, skill, sum] if sum > 0 && (best.nil? || sum > best[2])
+      end
+    end
+    best
+  end
+
+  # [what it does, how many you can take, colour]
+  def self.danger(user)
+    foe, skill, sum = strongest(user)
+    return nil unless foe
+    name = skill.name.strip.empty? || skill.id == foe.attack_skill_id ? "Attack" : skill.name.sub(/ Enemy\z/, "").squeeze(" ")
+    who  = $game_troop.alive_members.size > 1 ? " (#{foe.name})" : ""
+    take = (user.hp / sum.to_f).ceil
+    text = take <= 1 ? "It would kill you" : take > 20 ? "It hardly hurts you" : "#{take} of these kill you"
+    ["Strongest next: #{name}#{who}, up to #{comma(sum)} of your #{comma(user.hp)} HP", text, take <= 1 ? :bad : take == 2 ? :maybe : take > 5 ? :good : :none]
   end
 
   def self.sure?(n); n.hit >= 0.995 && n.reflect < 0.005; end
@@ -157,6 +255,7 @@ module DamagePreview
   def self.one(user, item, target)
     n = numbers(user, item, target)
     text, kind = verdict(n, target.hp)
+    text = text.sub("Kills it", "Ends this form").sub("Might kill it", "Might end this form").sub("kill it", "end this form") + ". The next one follows" if kind != :none && !n.last_stand && next_form?(target)
     [amount(n), chances(n), text, kind]
   end
 
@@ -327,17 +426,71 @@ class Window_DamagePreview < Window_Base
   end
 end
 
+# The line with the strongest attack of the enemies.
+class Window_DamageDanger < Window_Base
+  COLORS = { :bad => Color.new(255, 130, 110), :maybe => Color.new(255, 215, 120), :good => Color.new(130, 230, 130), :none => Color.new(225, 225, 225) }
+
+  def initialize
+    super(0, 0, Graphics.width, 20 + standard_padding * 2)
+    self.z = 149
+    self.back_opacity = 220
+    self.visible = false
+  end
+
+  def standard_padding; 8; end
+
+  def show_danger(danger, y)
+    self.y = y
+    self.visible = true
+    return if danger == @shown
+    @shown = danger
+    contents.clear
+    contents.font.size = 18
+    side = text_size(danger[1]).width + 8
+    change_color(COLORS[danger[2]])
+    draw_text(contents.width - 4 - side, 0, side, 20, danger[1], 2)
+    change_color(normal_color)
+    room = contents.width - 16 - side
+    contents.font.size -= 1 while contents.font.size > 12 && text_size(danger[0]).width > room
+    draw_text(4, 0, room, 20, danger[0])
+  end
+end
+
 class Scene_Battle < Scene_Base
   alias damagepreview_create_all_windows create_all_windows
   def create_all_windows
     damagepreview_create_all_windows
     @damagepreview_window = Window_DamagePreview.new
+    @damagedanger_window  = Window_DamageDanger.new
   end
 
   alias damagepreview_update_basic update_basic
   def update_basic
     damagepreview_update_basic
     damagepreview_refresh
+    damagepreview_danger
+  end
+
+  # While you choose what to do, below what else is at the top.
+  def damagepreview_danger
+    w = @damagedanger_window
+    return if w.nil? || w.disposed?
+    user = BattleManager.actor
+    choosing = user && [@party_command_window, @actor_command_window].any? { |c| c && c.active && c.open? }
+    looking  = @enemyweakness_window && !@enemyweakness_window.disposed? && @enemyweakness_window.visible
+    unless choosing && !looking && DamagePreview.opt(:ENABLED) && DamagePreview.opt(:DANGER)
+      @damagepreview_threat_now = nil
+      return w.visible = false
+    end
+    now = ([user] + $game_troop.alive_members).map { |b| [b.object_id, b.hp, b.mp, b.states.map { |s| s.id }, b.instance_variable_get(:@buffs).to_a.dup] }
+    now << $game_troop.turn_count << (defined?(GodMode) && GodMode.protects?(user))
+    unless now == @damagepreview_threat_now
+      @damagepreview_threat_now = now
+      @damagepreview_threat     = DamagePreview.danger(user)
+    end
+    return w.visible = false unless @damagepreview_threat
+    y = [@turnorder_window, @breakalert_window].map { |o| o && !o.disposed? && o.visible ? o.y + o.height : 0 }.max
+    w.show_danger(@damagepreview_threat, y)
   end
 
   def damagepreview_refresh

@@ -11,6 +11,9 @@
 #    a red bar, and on the right it says how often they'll act until then.
 #    An enemy that does two things in a turn counts twice.
 #
+#    An enemy that's charging a big attack is purple with a "!", and on the
+#    right it says how many turns your side gets before that attack.
+#
 #  GOOD TO KNOW
 #    - This game has no fixed turns: everyone has a gauge that fills with
 #      their agility, and whoever's is full acts. This works out who that'll
@@ -35,6 +38,7 @@ module TurnOrder
   ENABLED = true   # false = don't show it
   MOST    = 8      # how many turns ahead, if there's room
   COUNT   = true   # mark and count the enemy turns before your next one
+  BIG     = true   # mark enemies that are charging a big attack
 
   #============================================================================
   # End of settings. Nothing below needs editing.
@@ -43,6 +47,30 @@ module TurnOrder
   # Reads a setting: from the Mod Menu if it's installed, else from above.
   def self.opt(name)
     defined?(ModSettings) ? ModSettings.opt(self, name) : const_get(name)
+  end
+
+  # Statuses an enemy has while it's gathering power for something big, and the
+  # switch some of those attacks wait for.
+  CHARGES       = [31, 32, 33, 34, 35, 36, 50, 51, 136, 213]
+  CHARGE_SWITCH = 24
+
+  # Is its next move the big one? The attack itself waits for the status or
+  # for the switch.
+  def self.charging?(enemy)
+    on = CHARGES.select { |s| enemy.state?(s) }
+    return false if on.empty? || !enemy.movable?
+    enemy.enemy.actions.any? do |a|
+      (a.condition_type == 4 && on.include?(a.condition_param1)) ||
+        (a.condition_type == 6 && a.condition_param1 == CHARGE_SWITCH && $game_switches[CHARGE_SWITCH])
+    end
+  end
+
+  # How many turns your side gets before the first big attack, the one now
+  # included. nil if none is coming.
+  def self.before_big(order)
+    return nil unless opt(:BIG)
+    at = order.index { |b| b.enemy? && charging?(b) }
+    at && order[0...at].count { |b| b.actor? && b.movable? }
   end
 
   # The next n to act, starting with the one choosing now.
@@ -96,7 +124,7 @@ module TurnOrder
 
   # What it depends on.
   def self.state
-    [BattleManager.actor, opt(:COUNT)] + ($game_party.alive_members + $game_troop.alive_members).map { |b| [b, b.ap, b.agi, b.states.map { |s| s.id }] }
+    [BattleManager.actor, opt(:COUNT), opt(:BIG), $game_switches[CHARGE_SWITCH]] + ($game_party.alive_members + $game_troop.alive_members).map { |b| [b, b.ap, b.agi, b.states.map { |s| s.id }] }
   end
 end
 
@@ -108,6 +136,8 @@ class Window_TurnOrder < Window_Base
   FOE  = Color.new(255, 150, 130)
   GREY = Color.new(150, 150, 150)
   MARK = Color.new(170, 30, 20, 120)
+  BIG  = Color.new(240, 150, 255)
+  BIG_MARK = Color.new(120, 20, 150, 150)
   FAR  = 40     # turns looked ahead for your next one
 
   def initialize
@@ -135,19 +165,22 @@ class Window_TurnOrder < Window_Base
     arrow = text_size("→").width + 10
     x = 4
     marks = TurnOrder.opt(:COUNT)
-    room  = contents.width - (marks ? draw_count(TurnOrder.before_you(order)) : 0)
+    big   = TurnOrder.before_big(order)
+    room  = contents.width - (big ? draw_big(big) : marks ? draw_count(TurnOrder.before_you(order)) : 0)
     order[0, TurnOrder.opt(:MOST)].each_with_index do |b, i|
       marks = false if i > 0 && b == order[0]
-      wide = text_size(b.name).width + 4
+      hard = big && b.enemy? && TurnOrder.charging?(b)
+      name = hard ? "#{b.name}!" : b.name
+      wide = text_size(name).width + 4
       break if i > 0 && x + arrow + wide > room
       if i > 0
         change_color(system_color)
         draw_text(x, 0, arrow, 24, "→", 1)
         x += arrow
       end
-      contents.fill_rect(x - 2, 1, wide, 22, MARK) if marks && b.enemy? && b.movable?
-      change_color(b.movable? ? b.actor? ? ALLY : FOE : GREY)
-      draw_text(x, 0, [wide, room - x].min, 24, b.name)
+      contents.fill_rect(x - 2, 1, wide, 22, hard ? BIG_MARK : MARK) if hard || (marks && b.enemy? && b.movable?)
+      change_color(hard ? BIG : b.movable? ? b.actor? ? ALLY : FOE : GREY)
+      draw_text(x, 0, [wide, room - x].min, 24, name)
       contents.fill_rect(x, 22, wide - 4, 2, contents.font.color) if i == 0
       x += wide
     end
@@ -159,8 +192,16 @@ class Window_TurnOrder < Window_Base
     n, sure = count
     return 0 if n == 0 && !sure
     text = n == 0 ? "No hits before you" : "#{n}#{'+' unless sure} hit#{'s' if n != 1 || !sure} before you"
+    draw_right(text, n == 0 ? ALLY : FOE)
+  end
+
+  def draw_big(n)
+    draw_right(n == 1 ? "Last turn before the big attack" : "#{n} turns before the big attack", BIG)
+  end
+
+  def draw_right(text, color)
     wide = text_size(text).width + 6
-    change_color(n == 0 ? ALLY : FOE)
+    change_color(color)
     draw_text(contents.width - wide, 0, wide, 24, text, 2)
     wide + 10
   end

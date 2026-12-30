@@ -52,6 +52,7 @@ ruby integration.rb ..\..\Scripts.rvdata2     (the whole game from a built pack)
 | `battle_play_test.rb` | Whole fights in the game's own battle screen, played with keys: the damage, healing and turns the mods promise come true, and nothing covers the commands or HP bars |
 | `improvements_test.rb` | Chest Finder's nearest one (collects every chest in the game that way), Choice Notes without spoilers, the Mod Menu's groups and presets |
 | `battle_improvements_test.rb` | Healing in Damage Preview, hits before you in Turn Order, "Weak" in the skill list, turns on status icons |
+| `plan_test.rb` | The Break alert, big attacks in Turn Order and Damage Preview (a whole fight with the first boss, with and without Break), "Am I ready?" in Boss Tracker, gear suggestions, "What now?", and Kill Confirm at every choice that loses someone |
 | `quest_test.rb` | Quest Tracker, with the game events that cause each loss, and where the tales are |
 | `boss_test.rb` | Boss Tracker against every boss fight in the game's maps |
 | `ending_test.rb` | Ending Tracker: all eight endings, played with the game's own events |

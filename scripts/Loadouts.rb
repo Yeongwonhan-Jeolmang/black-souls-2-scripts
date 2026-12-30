@@ -12,6 +12,10 @@
 #    Each set can also leave out Techniques you don't need with it, so your
 #    list in battle is shorter.
 #
+#    With the Boss Tracker mod, "Suggest for a boss..." in the list puts
+#    together your best gear against the boss you pick, and shows what it
+#    changes. Enter puts it on.
+#
 #  GOOD TO KNOW
 #    - It's for your own character, not for companions.
 #    - The game has no slots for them: you can always use everything you've
@@ -20,6 +24,9 @@
 #    - If you've reinforced something since you saved the set, you get the
 #      reinforced one. What you don't have anymore is skipped, and what you
 #      had on in that place stays on.
+#    - A suggestion goes by the damage you'd do and take, your HP and your
+#      speed, weaknesses included. Special effects, like healing each turn or
+#      more souls, aren't counted.
 #    - Not in battle. If the game lets you change your weapon there, that
 #      works as always.
 #
@@ -206,6 +213,29 @@ module Loadouts
     @was_down = down
   end
 
+  #--------------------------------------------------------------------------
+  # * Your best gear against a boss, with the Boss Tracker mod
+  #--------------------------------------------------------------------------
+  def self.bosses
+    return [] unless defined?(BossFight)
+    [:story, :optional, :spirits, :winter, :people, :final].map { |k| BossTracker::BOSSES[k].reject { |b| BossTracker.beaten?(b) } }.flatten
+  end
+
+  def self.suggest(boss)
+    BossFight.best_gear(boss).equips.map { |e| e && [e.is_a?(RPG::Weapon) ? :w : :a, e.id] }
+  end
+
+  # Puts it on without saving it.
+  def self.wear_gear(gear)
+    was, on = sets[COUNT], current
+    sets[COUNT] = { :gear => gear, :hide => [] }
+    lost = wear(COUNT)
+    sets[COUNT] = was
+    sets.pop while sets.size > COUNT
+    self.current = on
+    lost
+  end
+
   def self.requested?;    @requested;       end
   def self.clear_request; @requested = nil; end
 end
@@ -218,16 +248,23 @@ class Window_LoadoutList < Window_Selectable
   SIZE  = 18
 
   def initialize(y)
-    super(0, y, WIDTH, fitting_height(Loadouts::COUNT))
+    super(0, y, WIDTH, fitting_height(item_max))
     refresh
     select(Loadouts.current || 0)
     activate
   end
 
-  def item_max; Loadouts::COUNT; end
+  def item_max; Loadouts::COUNT + (defined?(BossFight) ? 1 : 0); end
+  def suggest?; index == Loadouts::COUNT; end
 
   def draw_item(i)
     rect = item_rect_for_text(i)
+    if i == Loadouts::COUNT
+      change_color(system_color)
+      contents.font.size = SIZE
+      draw_text(rect, "Suggest for a boss...")
+      return change_color(normal_color)
+    end
     change_color(Loadouts.worn?(i) ? Color.new(140, 255, 160) : normal_color, !Loadouts.sets[i].nil?)
     contents.font.size = SIZE
     draw_text(rect, "#{i + 1}  #{Loadouts.title(i)}")
@@ -245,7 +282,44 @@ class Window_LoadoutDetails < Window_Base
   def set_text(text); end   # what a list calls on its help window
   def clear; contents.clear; end
 
+  # What the Boss Tracker's numbers say is best. Green: not what you have on.
+  def show_suggestion(boss, gear)
+    contents.clear
+    contents.font.size = Window_LoadoutList::SIZE
+    slots = Loadouts.slots
+    slots.each_with_index do |n, row|
+      change_color(system_color)
+      draw_text(0, row * line_height, 70, line_height, Loadouts::PLACES[Loadouts.hero.equip_slots[n]])
+      item = Loadouts.object(gear[n])
+      change_color(item == Loadouts.hero.equips[n] ? normal_color : Color.new(140, 255, 160), !item.nil?)
+      draw_text(74, row * line_height, contents.width - 74, line_height, item ? item.name : "-")
+    end
+    y  = (slots.size + 1) * line_height
+    me = Loadouts.hero
+    as = BossFight.copy(me)
+    slots.each { |n| as.force_change_equip(n, Loadouts.object(gear[n])) }
+    [["Turns", me, as, :hits], ["Damage", me, as, :taken]].each_with_index do |(label, a, b, what), k|
+      x, z = BossFight.plan(boss, a), BossFight.plan(boss, b)
+      change_color(system_color)
+      draw_text(0, y + k * line_height, 74, line_height, label)
+      change_color(normal_color)
+      say = lambda { |p| what == :hits ? (p.hits >= BossFight::MOST ? "300+" : p.hits.to_s) : BossTracker.number(p.taken) }
+      draw_text(74, y + k * line_height, contents.width - 74, line_height, "#{say[x]} → #{say[z]}")
+    end
+    change_color(normal_color, false)
+    contents.font.size = 16
+    ["Turns you need, and the damage you'd take in", "all of them. Special effects of rings aren't", "counted. Green: a change."].each_with_index { |t, k| draw_text(0, y + 60 + k * 20, contents.width, 20, t) }
+    change_color(normal_color)
+  end
+
+  def about_suggestions
+    contents.clear
+    contents.font.size = Window_LoadoutList::SIZE
+    ["Pick a boss, and this puts together", "your best gear against it: weapon,", "shield, armor and rings."].each_with_index { |t, k| draw_text(0, k * line_height, contents.width, line_height, t) }
+  end
+
   def set=(i)
+    return about_suggestions if i == Loadouts::COUNT
     contents.clear
     contents.font.size = Window_LoadoutList::SIZE
     s = Loadouts.sets[i]
@@ -305,6 +379,23 @@ class Window_LoadoutCommand < Window_Command
   end
 end
 
+class Window_LoadoutBosses < Window_Selectable
+  def initialize(y)
+    @bosses = Loadouts.bosses
+    super(0, y, Window_LoadoutList::WIDTH, Graphics.height - y)
+    refresh
+    hide
+  end
+
+  def item_max; @bosses ? @bosses.size : 0; end
+  def boss; @bosses[index]; end
+
+  def draw_item(i)
+    contents.font.size = Window_LoadoutList::SIZE
+    draw_text(item_rect_for_text(i), @bosses[i].name)
+  end
+end
+
 class Window_LoadoutSpells < Window_Selectable
   def initialize(y, height)
     @spells = []
@@ -341,7 +432,9 @@ end
 class Scene_Loadouts < Scene_MenuBase
   HELP = { :list   => "Enter: choose a loadout   Esc: close",
            :menu   => "Enter: do this   Esc: back",
-           :spells => "Enter: show or leave out in battle   Esc: back" }
+           :spells => "Enter: show or leave out in battle   Esc: back",
+           :bosses => "Enter: your best gear against it   Esc: back",
+           :gear   => "Enter: put it on   Esc: back" }
 
   def start
     super
@@ -373,7 +466,69 @@ class Scene_Loadouts < Scene_MenuBase
 
   def help(what); @help_window.set_text(HELP[what]); end
 
+  #--- Your best gear against a boss
+  def on_suggest
+    unless @bosses_window
+      @bosses_window = Window_LoadoutBosses.new(@help_window.height)
+      @bosses_window.viewport = @viewport
+      @bosses_window.z = 150
+      @bosses_window.set_handler(:ok,     method(:on_boss))
+      @bosses_window.set_handler(:cancel, method(:on_boss_back))
+      @bosses_window.select(0)
+    end
+    @gear    = nil
+    @boss_at = @bosses_window.index
+    help(:bosses)
+    @list_window.hide
+    @bosses_window.show.activate
+  end
+
+  # The first Enter shows it, the second puts it on.
+  def on_boss
+    boss = @bosses_window.boss
+    if @gear
+      Sound.play_equip
+      Loadouts.wear_gear(@gear)
+      @gear = nil
+      @bosses_window.hide
+      @list_window.show
+      changed("It's on. To keep it, save it as a loadout.")
+    elsif boss
+      @gear = Loadouts.suggest(boss)
+      @details_window.show_suggestion(boss, @gear)
+      help(:gear)
+      @bosses_window.activate
+    else
+      @bosses_window.activate
+    end
+  end
+
+  def on_boss_back
+    if @gear
+      @gear = nil
+      @details_window.about_suggestions
+      help(:bosses)
+      @bosses_window.activate
+    else
+      @bosses_window.hide
+      @list_window.show.activate
+      help(:list)
+    end
+  end
+
+  def update
+    super
+    # Another boss: the gear on the right was for the last one.
+    return if @bosses_window.nil? || @bosses_window.index == @boss_at
+    @boss_at = @bosses_window.index
+    return unless @gear
+    @gear = nil
+    @details_window.about_suggestions
+    help(:bosses)
+  end
+
   def on_set
+    return on_suggest if @list_window.suggest?
     @command_window.set = @list_window.index
     @command_window.open.activate
     help(:menu)

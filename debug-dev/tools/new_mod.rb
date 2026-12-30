@@ -109,7 +109,7 @@ module Repo
     edit(CONFIG, /^    \['Mod Menu', 'ModMenu'\],/, lambda { |m| "    ['#{label}', '#{file}'],\n#{m[0]}" })
     edit(menu, /(\["#{group}",\s*\[.*?)\]\]/m, lambda { |m| "#{m[1]},\n                \"#{label}\"]]" })
     if screen
-      edit(menu, /^    l\.each \{ \|e\| e\.key = hotkey_text/, lambda { |m| <<-R + m[0] })
+      edit(menu, /^    l\.each do \|e\|\n      next unless e\.available\? && \(e\.key = hotkey_text/, lambda { |m| <<-R + m[0] })
     if mod(:#{file}) && defined?(Scene_#{file})
       l << Entry.new("#{label}", "#{what}", nil, nil, [],
                      lambda { SceneManager.goto(Scene_#{file}); true })

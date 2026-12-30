@@ -430,7 +430,8 @@ module ModMenu
       bool(m, :KEY_ITEMS, "Key items", "Train Ticket and Edith's Ring: some ways open early."),
       bool(m, :RINGS, "Rings of Avarice", "The silver and the golden one.")] end
 
-    setting_mod(l, :KillConfirm, "Kill Confirm", "Asks if you're sure when you pick Kill.")
+    setting_mod(l, :KillConfirm, "Kill Confirm", "Asks if you're sure when you pick Kill.") do |m| [
+      bool(m, :LOSSES, "Other losses", "Also choices that lose someone without saying Kill.")] end
 
     setting_mod(l, :CovenantGuard, "Covenant Guard", "Asks before a choice breaks a covenant of yours.")
 
@@ -451,15 +452,18 @@ module ModMenu
     setting_mod(l, :EnemyWeakness, "Enemy Weaknesses", "What enemies are weak and immune to, in battle.") do |m| [
       bool(m, :ON_TARGET, "While picking a target", "Off: only with its key."),
       bool(m, :IN_LIST, "In the skill list", "\"Weak\" next to skills that hit a weakness."),
-      bool(m, :STATUSES, "Statuses", "Also poison, sleep and so on.")] end
+      bool(m, :STATUSES, "Statuses", "Also poison, sleep and so on."),
+      bool(m, :ALERT, "Break alert", "Says when an enemy is charging, and to use Break.")] end
 
     setting_mod(l, :DamagePreview, "Damage Preview", "What your attack or healing will do.") do |m| [
       bool(m, :AREA, "Attacks on everyone", "Shown while they're selected in the list."),
       bool(m, :HEALING, "Healing", "How much it heals, and how much is wasted."),
+      bool(m, :DANGER, "Damage you'd take", "The strongest attack the enemies can do next."),
       bool(m, :CHANCES, "Chances", "The chance to hit and to do a critical hit.")] end
 
     setting_mod(l, :TurnOrder, "Turn Order", "Shows who acts next in battle.") do |m| [
-      bool(m, :COUNT, "Hits before you", "Mark and count the enemy turns before yours.")] end
+      bool(m, :COUNT, "Hits before you", "Mark and count the enemy turns before yours."),
+      bool(m, :BIG, "Big attacks", "Mark enemies that are charging a big attack.")] end
 
     setting_mod(l, :BorderlessFullscreen, "Borderless Fullscreen", "Alt+Enter or F5. Keeps your resolution.") do |m| [
       bool(m, :START_FULLSCREEN, "Start in fullscreen", "Go fullscreen when the game starts."),

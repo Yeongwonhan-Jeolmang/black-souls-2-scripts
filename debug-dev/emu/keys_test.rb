@@ -66,6 +66,7 @@ RouteFinder.guide = nil
 { Scene_BossTracker => :@bosses, Scene_QuestTracker => :@rows }.each do |klass, list|
   s = show(klass); w = win(s, :@list_window); first = win(w, list); key(:DOWN, :RIGHT)
   check "#{klass}: Right turns the page", win(w, list) != first && w.index == 0
+  key(:RIGHT) if w.item_max < 2     # nothing much to warn about yet
   key(:DOWN); check "  Down moves", w.index == 1
   key(:B); check "  Esc closes it", on_map?
 end

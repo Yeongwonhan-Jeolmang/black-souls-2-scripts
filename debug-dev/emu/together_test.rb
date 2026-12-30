@@ -40,14 +40,14 @@ s = show(Scene_ModMenu); l = win(s, :@list); pick["Shop Anywhere", 0x4A]; s = @m
 check "'All hotkeys as they came'", M::HOTKEYS.keys.map { |n| M.hotkey_text(n) } == %w[F7 F8 F4 L F3 Shift+F11 F11 Shift+F3 Shift+F8 Shift+F7 F6 N R I G E B U T] && l.entries.find { |e| e.label == "Shop Anywhere" }.key == "B"
 
 puts "Trackers"
-s = show(Scene_BossTracker); key(:C); check "Enter on the first boss: #{RouteFinder.guide.inspect}", RouteFinder.guide && SceneManager.scene.is_a?(Scene_Map)
+s = show(Scene_BossTracker); key(:C); check "Enter on the first boss: am I ready?", win(s, :@plan_window) && RouteFinder.guide.nil?; key(:C); check "  Enter again: #{RouteFinder.guide.inspect}", RouteFinder.guide && SceneManager.scene.is_a?(Scene_Map)
 t = BossTracker::BOSSES.values.flatten.map { |b| [b.name, BossTracker.route_target(b)] }; no = t.select { |_, x| x.nil? }.map(&:first)
 check "#{t.size - no.size} of #{t.size} can be led to, not: #{no.join(', ')}", no.size < 14 && t.all? { |_, x| x.nil? || RouteFinder.known?(x) }
-RouteFinder.guide = nil; s = show(Scene_QuestTracker); win(s, :@tabs_window).select(2); s.update; l = win(s, :@list_window); l.select(3); help = win(win(s, :@help_window), :@text); key(:C)
+RouteFinder.guide = nil; s = show(Scene_QuestTracker); win(s, :@tabs_window).select(3); s.update; l = win(s, :@list_window); l.select(3); help = win(win(s, :@help_window), :@text); key(:C)
 check "Enter on a tale: #{RouteFinder.guide && RouteFinder.target_name(RouteFinder.guide)}", RouteFinder.guide == [:tale, 3] && help.end_with?("Enter: lead me there") && help.count("\n") == 2
-RouteFinder.guide = nil; ss(181, 13, "A"); s = show(Scene_QuestTracker); win(s, :@tabs_window).select(2); s.update; key(:C); check "  a returned one: nothing", RouteFinder.guide.nil? && SceneManager.scene.equal?(s)
-s = show(Scene_QuestTracker); win(s, :@tabs_window).select(3); s.update; win(s, :@list_window).select(2); key(:C); check "Enter on a talk: #{RouteFinder.guide.inspect}", RouteFinder.guide == [:zone, "Beach of Grief"]
-s = show(Scene_QuestTracker); win(s, :@tabs_window).select(1); s.update; key(:C); check "  not on covenants", SceneManager.scene.equal?(s)
+RouteFinder.guide = nil; ss(181, 13, "A"); s = show(Scene_QuestTracker); win(s, :@tabs_window).select(3); s.update; key(:C); check "  a returned one: nothing", RouteFinder.guide.nil? && SceneManager.scene.equal?(s)
+s = show(Scene_QuestTracker); win(s, :@tabs_window).select(4); s.update; win(s, :@list_window).select(2); key(:C); check "Enter on a talk: #{RouteFinder.guide.inspect}", RouteFinder.guide == [:zone, "Beach of Grief"]
+s = show(Scene_QuestTracker); win(s, :@tabs_window).select(2); s.update; key(:C); check "  not on covenants", SceneManager.scene.equal?(s)
 
 puts "SEN Lens, whole area"
 bad = RouteFinder::ZONES.map { |n, l| l }.flatten.reject { |m| m.between?(203, 306) }.reject do |m|

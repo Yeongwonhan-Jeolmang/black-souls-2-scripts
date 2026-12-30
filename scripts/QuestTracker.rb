@@ -6,6 +6,9 @@
 #    Press Shift+F3 on the map for a screen with:
 #    - your SEN, deaths, how far the story is and how many tales you've
 #      returned
+#    - What now?: your next main boss and two others you could do, urgent
+#      warnings, souls you left behind, and tales you can get or return.
+#      With the Route Finder mod it only shows what you can get to
 #    - Warnings: things you're about to lose for good, and how to avoid it
 #    - Covenants: whose covenant you have, at which level, what the next
 #      one costs, and who is lost
@@ -280,7 +283,7 @@ module QuestTracker
   #--------------------------------------------------------------------------
   # * Lines for each tab: [text, state text, colour, details]
   #--------------------------------------------------------------------------
-  TABS = [["Warnings", :warnings], ["Covenants", :covenants], ["Tales", :tales], ["At 0 SEN", :talks]]
+  TABS = [["What now?", :now], ["Warnings", :warnings], ["Covenants", :covenants], ["Tales", :tales], ["At 0 SEN", :talks]]
 
   STATES = {
     :open    => ["Not yet",   :plain], :lost    => ["Lost",     :bad],  :jailed => ["Locked up", :bad],
@@ -290,6 +293,9 @@ module QuestTracker
 
   def self.rows(tab)
     case tab
+    when :now
+      @now = now_rows
+      @now.map { |r| r[0, 4] }
     when :warnings
       list = warnings.map { |w, now| [w.title, now ? "Now!" : "Later", now ? :bad : :plain, w.text.sub("%d", var(58).to_s)] }
       list.empty? ? [["Nothing is at risk right now", "", :good, "Check again after your next boss."]] : list
@@ -311,6 +317,100 @@ module QuestTracker
   end
 
   #--------------------------------------------------------------------------
+  # * What now?
+  #--------------------------------------------------------------------------
+  # The main bosses in a good order: name, switch once it's beaten, where,
+  # what to know, when it makes sense
+  Goal = Struct.new(:name, :done, :where, :note, :when)
+  GOALS = [
+    Goal.new("Headhunting Beast", 56, "Beheading Information Desk, from the Rabbit Hole.", "Weak to Fire. Break it when it sharpens its claws."),
+    Goal.new("Beast of Distraction", 59, "Dodgson Bridge, from Lutwidge Town."),
+    Goal.new("Old Knight William", 201, "The end of the Spore Forest."),
+    Goal.new("Great Grey Eagle Edith", 85, "Isolation Room, Mental Ward."),
+    Goal.new("Pregnant Cake", 76, "Inside the Infinite Food, below the Duchess' Mansion."),
+    Goal.new("Knights of the Cards", 243, "Queen's Chamber, Red Castle Frissel."),
+    Goal.new("Jack the Ripper", 90, "Upper Lutwidge Town, past the Ruined Brothel."),
+    Goal.new("Beastclad Butcher", 83, "The end of the Slaughterhouse."),
+    Goal.new("Dean", 91, "Dean's Room, Ox Ward University.", "Wear Edith's Ring, then solve the library's bookcase."),
+    Goal.new("Beast of Conceit", 89, "Carroll River."),
+    Goal.new("Queen of Torture Tools", 471, "Pond of Bloody Tears.", "Opens the Nameless Forest and Queensland."),
+    Goal.new("Bellcaller Bellman", 78, "Billingsgate Wharf, past the Fish Market."),
+    Goal.new("Beast of the Bright Star", 100, "Sick Clock Tower, through the Dean's Room."),
+    Goal.new("Mad Bird Jubjub", 459, "On top of the Sick Clock Tower.", "Before the story's 10th step.", lambda { !sw(602) }),
+    Goal.new("Frumious Bandersnatch", 453, "Fuming Forest."),
+    Goal.new("Emperor and Empress", 438, "Queen's Castle, Queensland."),
+    Goal.new("Giant House", 211, "Past the Mushroom Village, at 0 SEN.", nil, lambda { sen <= 0 }),
+    Goal.new("The Deep Sea Knight", 553, "Deep Sea, below the Ship Graveyard.", "The strongest of them."),
+  ]
+  # Tales that aren't simply there to get, and when they are.
+  TALES_WHEN = { 214 => lambda { sen <= 0 }, 224 => lambda { false }, 195 => lambda { var(88) >= 2 },
+                 215 => lambda { false }, 219 => lambda { false }, 186 => lambda { false } }
+  OTHERS, NEAR = 2, 4     # how many other bosses and tales to show
+
+  # [text, state text, colour, details, where the Route Finder leads you]
+  def self.now_rows
+    list = warnings.select { |r| r[1] }.map { |w, _| [w.title, "Now!", :bad, w.text.sub("%d", var(58).to_s), nil] }
+    if sw(69) && defined?(RouteFinder) && RouteFinder.souls
+      list << ["Pick up your #{number(var(19))} lost souls", "", :plain, "If you die again before that, they're gone.", RouteFinder.souls]
+    end
+    carried = TALES.select { |t| tale_state(t) == :carried }
+    carried.each { |t| list << ["Return #{tale_name(t)}", "Tale", :good, "Put it on its shelf in the Fairy Tale Archive, Library\nDream. You get a Dream Soul for it.", tale_target(t)] }
+    if steps >= LAST_STEP
+      list << ["The attic door is open", "Ending", :good, "You can finish the story now. Each ending needs\nsomething else, so check before you go in.", nil]
+    end
+    left  = GOALS.reject { |g| sw(g.done) || (g.when && !g.when.call) }
+    tales = TALES.select { |t| tale_state(t) == :open && (TALES_WHEN[t.item].nil? || TALES_WHEN[t.item].call) && left.none? { |g| t.gone.include?(g.done) } }
+    goals = Hash[left.map { |g| [g, boss_target(g.name)] } + tales.map { |t| [t, tale_target(t)] }]
+    ways  = reach(goals.values.compact.uniq)
+    if defined?(RouteFinder)
+      ready = left.select { |g| (ways[goals[g]] || [:none])[0] == :open }
+      tales = tales.select { |t| (ways[goals[t]] || [:none])[0] == :open }.sort_by { |t| [ways[goals[t]][1], t.shelf] }
+      left  = ready + (ready.empty? ? left : [])
+    else
+      tales = []      # without its map there's no telling which ones you can get to
+    end
+    left.first(1 + OTHERS).each_with_index do |g, i|
+      shut = defined?(RouteFinder) && (ways[goals[g]] || [:none])[0] != :open
+      list << [i == 0 ? "Next main boss: #{g.name}" : "Or: #{g.name}", shut ? "Not open yet" : "Boss", :plain, boss_help(g), goals[g]]
+    end
+    tales.first(NEAR).each { |t| list << ["Tale: #{tale_name(t)}", "Tale", :plain, t.how, goals[t]] }
+    list.empty? ? [["Nothing left on the list", "", :good, "The Ending Tracker mod shows what each ending needs.", nil]] : list
+  end
+
+  # Where it is, and the tale it has for you if you call someone first.
+  def self.boss_help(g)
+    tale = TALES.find { |t| t.gone.include?(g.done) && tale_state(t) == :open && t.how =~ /Only if you call (.+) by the door/ }
+    call = tale && "For its tale, call #{tale.how[/Only if you call (.+) by the door/, 1]} by the door first."
+    [g.where, g.note || call].compact.join("\n")
+  end
+
+  def self.boss_target(name)
+    i = defined?(RouteFinder) && RouteFinder::BOSSES.index { |b| b[0] == name }
+    i ? [:b, i] : nil
+  end
+
+  def self.tale_target(t)
+    i = defined?(RouteFinder) && RouteFinder::TALES.index { |x| x.item == t.item }
+    i ? [:tale, i] : nil
+  end
+
+  # Which of these the Route Finder knows an open way to, from here or from a
+  # bonfire you've lit: { target => [:open or :closed, how many exits] }
+  def self.reach(targets)
+    return {} unless defined?(RouteFinder)
+    found = {}
+    away  = targets.reject { |t| RouteFinder.here?(t) && found[t] = [:open, 0] }
+    goals = Hash[away.map { |t| [t, RouteFinder.goal(t)] }]
+    ways  = RouteFinder.search_all(RouteFinder.from_here, goals.values.uniq, true)
+    away.each do |t|
+      path = ways[goals[t]]
+      near = path ? nil : RouteFinder.from_bonfire(t)
+      found[t] = path ? [:open, path.size] : near ? [:open, near[1].size + 50] : [:closed, 0]
+    end
+    found
+  end
+
+  #--------------------------------------------------------------------------
   # * Banner when a warning turns urgent. What's already urgent when a game
   #   is loaded or started doesn't pop up.
   #--------------------------------------------------------------------------
@@ -326,6 +426,7 @@ module QuestTracker
   # What the Route Finder mod can lead you to for row i of a tab, or nil.
   def self.route_target(tab, i)
     return nil unless defined?(RouteFinder)
+    return @now && @now[i] && @now[i][4] if tab == :now
     if tab == :tales
       n = RouteFinder::TALES.index { |t| t.item == TALES[i].item }
       return n && [:open, :carried].include?(tale_state(TALES[i])) ? [:tale, n] : nil

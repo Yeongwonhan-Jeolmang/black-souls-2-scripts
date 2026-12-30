@@ -103,8 +103,10 @@ $game_variables[38] = 100; $game_party.gain_gold(99_999_999)
 here = $game_map.map_id
 [2, 12, 31, 37, 62, 140, 156].each { |m| $game_map.setup(m); s = open_scene(Scene_SenLens); w = s.instance_variable_get(:@list_window); tight("SEN Lens on map #{m}, #{w.item_max} rows"); next unless s.instance_variable_get(:@zone); s.show(true); tight("  its area, looking"); 40.times { s.update }; tight("  its area") }
 $game_map.setup(here)
-s = open_scene(Scene_QuestTracker); [2, 3].each { |t| s.instance_variable_get(:@tabs_window).select(t); s.update; w = s.instance_variable_get(:@list_window); w.item_max.times { |i| w.select(i); s.update; tight("Quest Tracker with Route Finder, tab #{t} line #{i + 1}") } }
+s = open_scene(Scene_QuestTracker); [0, 3, 4].each { |t| s.instance_variable_get(:@tabs_window).select(t); s.update; w = s.instance_variable_get(:@list_window); w.item_max.times { |i| w.select(i); s.update; tight("Quest Tracker with Route Finder, tab #{t} line #{i + 1}") } }
 s = open_scene(Scene_BossTracker); tight("Boss Tracker with Route Finder")
+w = s.instance_variable_get(:@list_window)
+BossTracker::BOSSES.each { |_, bosses| w.bosses = bosses; bosses.each_index { |k| w.select(k); s.look; tight("Am I ready for #{bosses[k].name}"); s.look_back } }
 s = open_scene(Scene_RouteFinder); s.instance_variable_get(:@pages_window).select_symbol(:tale); s.show; w = s.instance_variable_get(:@list_window)
 w.item_max.times { |i| w.select(i); s.update; tight("Route Finder, tale #{i + 1}") }
 hero = $game_party.leader; $game_variables[14] = hero.id; before = [hero.level, hero.exp]
@@ -114,6 +116,7 @@ s = open_scene(Scene_Loadouts); w = s.instance_variable_get(:@list_window)
 5.times { |i| w.select(i); s.update; tight("Loadouts #{i + 1}") }
 $game_party.gain_item(names[0], 1)
 s.on_set; tight("Loadouts menu"); s.on_spells; tight("Loadouts spells"); s.on_spells_close; s.on_menu_close
+w.select(5); s.update; tight("Loadouts, suggest"); s.on_set; tight("Loadouts, the bosses"); s.on_boss; tight("Loadouts, a suggestion")
 s = open_scene(Scene_MessageBacklog); tight("Message Backlog")
 s = open_scene(Scene_SoulEditor); tight("Soul Editor")
 c = s.instance_variable_get(:@command)
